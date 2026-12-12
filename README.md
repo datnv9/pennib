@@ -27,6 +27,27 @@ Non-goals (deliberately not built, and not planned):
 - Cross-platform support. Windows only today (the terminal uses ConPTY, the HTML preview uses WebView2, the shell menu is a Windows COM handler).
 - Git operations beyond review: no commit, push, pull, branch or merge UI. Staging, unstaging, rejecting and discarding only (plus a 3-way merge view for conflicted files).
 
+## Pennib vs VS Code
+
+Pennib is a reviewer, not an IDE. Use VS Code to write and debug; use Pennib to read and accept agent changes.
+
+| | Pennib | VS Code |
+|---|---|---|
+| Install size | one 38 MB exe | about 1 GB (1.147 install) |
+| Runtime | native Rust (GPUI) | Electron, extension host |
+| Open a 187 MB log (2M lines) | window in about 0.1 to 0.2 s, 248 MB working set (75 MB private), 1 process | window in about 1.5 to 1.8 s, about 2.3 GB across 9 processes |
+| Syntax highlighting | tree-sitter, 22 languages | TextMate / semantic, any language by extension |
+| Git change review (stage / reject by hunk or line) | yes | yes |
+| 3-way merge view | yes | yes |
+| Inline blame | yes (own) | via GitLens extension |
+| Review from a phone (web view, stage / commit) | yes, built in | no (needs a tunnel / vscode.dev setup) |
+| Markdown / Mermaid / SQLite / CSV / image preview | built in | Markdown built in; rest via extensions |
+| Extensions, debugger, tasks, terminal profiles | no | yes |
+| Language server (completion, go to definition) | no | yes |
+| Platforms | Windows, Linux, macOS (Linux/macOS newer) | Windows, Linux, macOS |
+
+Measured on one Windows 11 machine, fresh VS Code 1.147.0 profile with no extensions, opening the same file; Pennib 0.1.0 release build. Window time is until the main window shows the file title, memory is working set 8 s later (Pennib's includes mapped file pages). One machine, 2 to 3 runs each: read it as an order of magnitude, not a lab benchmark.
+
 ## Features
 
 Viewing and editing

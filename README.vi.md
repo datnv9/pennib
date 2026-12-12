@@ -27,6 +27,27 @@ Không nằm trong mục tiêu (cố ý không làm):
 - Đa nền tảng. Hiện chỉ Windows (terminal dùng ConPTY, xem HTML dùng WebView2, menu chuột phải là COM của Windows).
 - Thao tác git ngoài review: không commit, push, pull, branch, merge UI. Chỉ stage, unstage, reject, discard (cộng với màn hình merge 3 chiều cho file xung đột).
 
+## Pennib so với VS Code
+
+Pennib là công cụ để review, không phải IDE. Viết và debug code bằng VS Code; đọc và duyệt thay đổi của agent bằng Pennib.
+
+| | Pennib | VS Code |
+|---|---|---|
+| Dung lượng cài | 1 file exe 38 MB | khoảng 1 GB (bản 1.147) |
+| Nền tảng chạy | Rust native (GPUI) | Electron, extension host |
+| Mở log 187 MB (2 triệu dòng) | hiện cửa sổ khoảng 0,1 đến 0,2 s, 248 MB working set (75 MB riêng), 1 tiến trình | hiện cửa sổ khoảng 1,5 đến 1,8 s, khoảng 2,3 GB trên 9 tiến trình |
+| Tô màu cú pháp | tree-sitter, 22 ngôn ngữ | TextMate / semantic, mọi ngôn ngữ theo extension |
+| Duyệt thay đổi git (stage / hoàn tác theo hunk hoặc dòng) | có | có |
+| Màn hình merge 3 cột | có | có |
+| Blame ngay dòng | có (tự làm) | qua extension GitLens |
+| Duyệt từ điện thoại (web view, stage / commit) | có, tích hợp sẵn | không (cần tunnel / vscode.dev) |
+| Xem trước Markdown / Mermaid / SQLite / CSV / ảnh | tích hợp sẵn | Markdown có sẵn; còn lại qua extension |
+| Extension, debugger, task, terminal profile | không | có |
+| Language server (gợi ý code, go to definition) | không | có |
+| Hệ điều hành | Windows, Linux, macOS (Linux/macOS mới hơn) | Windows, Linux, macOS |
+
+Đo trên một máy Windows 11, VS Code 1.147.0 profile mới không extension, mở cùng một file; Pennib 0.1.0 bản release. Thời gian cửa sổ tính đến lúc cửa sổ chính hiện tên file, bộ nhớ là working set sau 8 giây (của Pennib gồm cả trang file được ánh xạ). Chỉ một máy, 2 đến 3 lần mỗi bên: xem như bậc độ lớn, không phải benchmark phòng lab.
+
 ## Tính năng
 
 Xem và sửa
