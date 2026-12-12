@@ -5166,7 +5166,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
-name = "nib"
+name = "pennib"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
@@ -5178,10 +5178,10 @@ dependencies = [
  "ignore",
  "memchr",
  "memmap2",
- "nib-hl",
- "nib-md",
- "nib-sqlite",
- "nib-web",
+ "pennib-hl",
+ "pennib-md",
+ "pennib-sqlite",
+ "pennib-web",
  "raw-window-handle",
  "rayon",
  "regex",
@@ -5193,7 +5193,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nib-hl"
+name = "pennib-hl"
 version = "0.1.0"
 dependencies = [
  "arborium",
@@ -5201,7 +5201,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nib-md"
+name = "pennib-md"
 version = "0.1.0"
 dependencies = [
  "pulldown-cmark",
@@ -5211,7 +5211,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nib-shell"
+name = "pennib-shell"
 version = "0.1.0"
 dependencies = [
  "windows 0.62.2",
@@ -5219,21 +5219,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "nib-sqlite"
+name = "pennib-sqlite"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
 ]
 
 [[package]]
-name = "nib-web"
+name = "pennib-web"
 version = "0.1.0"
 dependencies = [
  "ignore",
  "memchr",
- "nib-hl",
- "nib-md",
- "nib-sqlite",
+ "pennib-hl",
+ "pennib-md",
+ "pennib-sqlite",
  "regex",
  "rusqlite",
  "serde_json",

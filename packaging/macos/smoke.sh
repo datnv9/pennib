@@ -1,13 +1,13 @@
 #!/bin/bash
-# Runtime smoke test for Nib.app on a GitHub macOS runner (testhooks build).
-# usage: smoke.sh <Nib.app> <out dir>. Every external step runs under a watchdog (TCC prompts must not hang the job).
+# Runtime smoke test for Pennib.app on a GitHub macOS runner (testhooks build).
+# usage: smoke.sh <Pennib.app> <out dir>. Every external step runs under a watchdog (TCC prompts must not hang the job).
 # Writes PASS/FAIL/BLOCKED lines to <out>/smoke.txt. Never exits non-zero because of a check.
 set +e
 APP="$1"; OUT="$2"
-BIN="$APP/Contents/MacOS/nib"
+BIN="$APP/Contents/MacOS/pennib"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 RES="$OUT/smoke.txt"; : > "$RES"
-CFG="$HOME/Library/Application Support/Nib"
+CFG="$HOME/Library/Application Support/Pennib"
 W="$OUT/work"; mkdir -p "$W"
 
 say() { echo "$*" | tee -a "$RES"; }
@@ -21,8 +21,8 @@ run_to() {
   if [ -e "$W/.to.$p" ]; then rm -f "$W/.to.$p"; return 124; fi
   return $rc
 }
-nibpids() { pgrep -x nib; }
-killnib() { pkill -x nib 2>/dev/null; sleep 1; pkill -9 -x nib 2>/dev/null; sleep 1; }
+pennibpids() { pgrep -x pennib; }
+killpennib() { pkill -x pennib 2>/dev/null; sleep 1; pkill -9 -x pennib 2>/dev/null; sleep 1; }
 settheme() { mkdir -p "$CFG"; printf 'theme=%s\nwidth=1200\nheight=760\n' "$1" > "$CFG/settings.ini"; }
 shot() { # shot <name>
   run_to 20 screencapture -x "$OUT/$1.png"; local rc=$?
@@ -46,7 +46,7 @@ echo 'x = 1' > src/new.py
 cd "$W"
 say "== env"; { sw_vers; uname -m; echo "SHELL=$SHELL"; } 2>&1 | tee -a "$RES"
 run_to 20 system_profiler SPDisplaysDataType > "$OUT/displays.txt" 2>&1
-killnib
+killpennib
 
 # ---- a. launch, edit through the hook, save; screenshots ----
 launch_direct() { # launch_direct <log> <args...>; sets LPID
@@ -54,7 +54,7 @@ launch_direct() { # launch_direct <log> <args...>; sets LPID
   "$BIN" "$@" > "$log" 2>&1 & LPID=$!
 }
 for th in dark light; do
-  settheme $th; killnib
+  settheme $th; killpennib
   cp "$P/src/main.rs" "$W/main.rs.bak"
   rm -f "$W/ready-$th.txt"
   launch_direct "$OUT/a-editor-$th.log" "$P" "--script=open:src/main.rs;wait:800;goto:1;type:// edited\\n;save;wait:1000;dump:$W/ready-$th.txt;wait:40000"
@@ -63,13 +63,13 @@ for th in dark light; do
     if head -c 10 "$P/src/main.rs" | grep -q '^// edited$'; then say "PASS a.edit-save: file on disk starts with '// edited'"; else say "FAIL a.edit-save: $(head -c 30 "$P/src/main.rs" | od -c | head -2)"; fi
     grep '^tab ' "$W/ready-$th.txt" > "$OUT/a-tabs.txt"
   fi
-  kill -9 $LPID 2>/dev/null; killnib
+  kill -9 $LPID 2>/dev/null; killpennib
   cp "$W/main.rs.bak" "$P/src/main.rs"
   # Git diff tab
   rm -f "$W/gready-$th.txt"
   launch_direct "$OUT/a-git-$th.log" "$P" "--script=git;wait:1500;diff:0;wait:1000;dump:$W/gready-$th.txt;wait:40000"
   if waitfile "$W/gready-$th.txt" 40; then sleep 2; shot "a-gitdiff-$th"; say "PASS a.git-diff ($th): script reached dump"; else say "FAIL a.git-diff ($th): no dump"; fi
-  kill -9 $LPID 2>/dev/null; killnib
+  kill -9 $LPID 2>/dev/null; killpennib
   # terminal (login zsh): SHELL and PATH visible
   rm -f "$W/tready-$th.txt"
   # dark = the runner's own $SHELL (bash), light = SHELL=/bin/zsh (what a normal Mac user has)
@@ -78,11 +78,11 @@ for th in dark light; do
   if waitfile "$W/tready-$th.txt" 40; then sleep 1; shot "a-term-$th"; fi
   cp "$W/tdump-$th.txt" "$OUT/a-tdump-$th.txt" 2>/dev/null; cp "$W/tdumpS-$th.txt" "$OUT/a-tdumpS-$th.txt" 2>/dev/null
   if grep -q '^SHELL_IS=/' "$W/tdumpS-$th.txt" 2>/dev/null; then say "PASS a.terminal ($th): $(grep '^SHELL_IS=' "$W/tdumpS-$th.txt" | tail -1) ; PATH lines: $(grep -c 'PATH_IS=' "$W/tdump-$th.txt"), homebrew in PATH: $(grep -c 'homebrew' "$W/tdump-$th.txt")"; else say "FAIL a.terminal ($th): no SHELL_IS output line in tdump"; fi
-  kill -9 $LPID 2>/dev/null; killnib
+  kill -9 $LPID 2>/dev/null; killpennib
 done
 
 # ---- b. Open With: warm and cold ----
-settheme dark; killnib
+settheme dark; killpennib
 echo "warm file" > "$W/warm.txt"; echo "cold file" > "$W/cold.txt"
 rm -f "$W/b-warm.txt"
 run_to 30 open -n -a "$APP" --stdout "$OUT/b-warm.log" --stderr "$OUT/b-warm.log" --args "$P" "--script=$(dumps "$W/b-warm.txt" 30)"
@@ -92,7 +92,7 @@ i=0; ok=0; while [ $i -lt 40 ]; do grep -q 'warm.txt' "$W/b-warm.txt" 2>/dev/nul
 shot "b-openwith-warm"
 cp "$W/b-warm.txt" "$OUT/b-warm-dump.txt" 2>/dev/null
 if [ $ok = 1 ]; then say "PASS b.open-with-warm: warm.txt is a tab (on_open_urls) after ${i}s"; else say "FAIL b.open-with-warm: warm.txt not in tab list"; fi
-killnib
+killpennib
 rm -f "$W/b-cold.txt"
 run_to 30 open -n -a "$APP" "$W/cold.txt" --stdout "$OUT/b-cold.log" --stderr "$OUT/b-cold.log" --args "--script=$(dumps "$W/b-cold.txt" 30)"
 say "INFO cold open rc=$?"
@@ -100,7 +100,7 @@ i=0; ok=0; while [ $i -lt 40 ]; do grep -q 'cold.txt' "$W/b-cold.txt" 2>/dev/nul
 shot "b-openwith-cold"
 cp "$W/b-cold.txt" "$OUT/b-cold-dump.txt" 2>/dev/null
 if [ $ok = 1 ]; then say "PASS b.open-with-cold: cold.txt is a tab after ${i}s"; else say "FAIL b.open-with-cold: cold.txt not in tab list"; fi
-killnib
+killpennib
 
 # ---- c. Quit veto ----
 echo "dirty" > "$W/q.txt"
@@ -108,20 +108,20 @@ rm -f "$W/c-dirty.txt"
 run_to 30 open -n -a "$APP" --stdout "$OUT/c-dirty.log" --stderr "$OUT/c-dirty.log" --args "$P" "--script=open:$W/q.txt;wait:800;goto:1;type:X;$(dumps "$W/c-dirty.txt" 30)"
 i=0; while [ $i -lt 40 ]; do grep -q 'dirty true' "$W/c-dirty.txt" 2>/dev/null && break; sleep 1; i=$((i+1)); done
 if grep -q 'dirty true' "$W/c-dirty.txt" 2>/dev/null; then say "INFO c.dirty tab ready"; else say "FAIL c.setup: no dirty tab"; fi
-run_to 20 osascript -e 'tell application id "vn.nib.editor" to quit' > "$OUT/c-quit-dirty-osascript.txt" 2>&1; rc=$?
+run_to 20 osascript -e 'tell application id "vn.pennib.editor" to quit' > "$OUT/c-quit-dirty-osascript.txt" 2>&1; rc=$?
 say "INFO c.osascript quit (dirty) rc=$rc: $(tr '\n' ' ' < "$OUT/c-quit-dirty-osascript.txt")"
 sleep 5
-if [ -n "$(nibpids)" ]; then say "PASS c.quit-veto: process alive 5 s after Apple Event quit with a dirty tab"; else say "FAIL c.quit-veto: process exited (rc=$rc)"; fi
+if [ -n "$(pennibpids)" ]; then say "PASS c.quit-veto: process alive 5 s after Apple Event quit with a dirty tab"; else say "FAIL c.quit-veto: process exited (rc=$rc)"; fi
 shot "c-quit-veto"
-killnib
+killpennib
 rm -f "$W/c-clean.txt"
 run_to 30 open -n -a "$APP" --stdout "$OUT/c-clean.log" --stderr "$OUT/c-clean.log" --args "$P" "--script=open:src/main.rs;$(dumps "$W/c-clean.txt" 30)"
 waitfile "$W/c-clean.txt" 40
-run_to 20 osascript -e 'tell application id "vn.nib.editor" to quit' > "$OUT/c-quit-clean-osascript.txt" 2>&1; rc=$?
+run_to 20 osascript -e 'tell application id "vn.pennib.editor" to quit' > "$OUT/c-quit-clean-osascript.txt" 2>&1; rc=$?
 say "INFO c.osascript quit (clean) rc=$rc: $(tr '\n' ' ' < "$OUT/c-quit-clean-osascript.txt")"
-i=0; while [ $i -lt 10 ] && [ -n "$(nibpids)" ]; do sleep 1; i=$((i+1)); done
-if [ -z "$(nibpids)" ]; then say "PASS c.quit-clean: process exited within ${i}s"; else say "FAIL c.quit-clean: still running after 10 s"; fi
-killnib
+i=0; while [ $i -lt 10 ] && [ -n "$(pennibpids)" ]; do sleep 1; i=$((i+1)); done
+if [ -z "$(pennibpids)" ]; then say "PASS c.quit-clean: process exited within ${i}s"; else say "FAIL c.quit-clean: still running after 10 s"; fi
+killpennib
 
 # ---- d. real key events through System Events ----
 printf 'start\n' > "$W/k.txt"
@@ -143,7 +143,7 @@ else say "FAIL d.keystroke: osascript rc=0 but file is $(od -c "$W/k.txt" | head
 if [ $krc -eq 0 ]; then
   if grep -q 'é' "$W/k.txt"; then say "PASS d.option-e: é present in file"; else say "FAIL d.option-e: no é; file=$(od -c "$W/k.txt" | head -2 | tr '\n' ' ')"; fi
 fi
-killnib
+killpennib
 
 # ---- e. Trash through the tree menu (fsys::trash -> Finder osascript) ----
 settheme dark
@@ -158,6 +158,6 @@ else
   say "FAIL e.trash: victim.txt still present; $(grep '^dialog' "$W/e-ready.txt" | head -1)"
   run_to 30 osascript -e 'tell application "Finder" to get name of startup disk' > "$OUT/e-finder.txt" 2>&1; say "INFO e.finder automation rc=$?: $(tr '\n' ' ' < "$OUT/e-finder.txt")"
 fi
-kill -9 $LPID 2>/dev/null; killnib
+kill -9 $LPID 2>/dev/null; killpennib
 say "== done"
 exit 0

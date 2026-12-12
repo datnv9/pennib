@@ -1,0 +1,27 @@
+[package]
+license = "MIT"
+name = "pennib-web"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "pennib_web"
+path = "src/lib.rs"
+
+[[bin]]
+# Headless entry point (same as `pennib serve|preview|changes|...`); also used by the integration tests.
+name = "pennib-web"
+path = "src/bin/pennib-web.rs"
+
+[dependencies]
+pennib-md = { path = "../pennib-md" }
+pennib-sqlite = { path = "../pennib-sqlite" }
+pennib-hl = { path = "../pennib-hl" }
+serde_json = "1"
+memchr = "2"
+regex = "1"
+ignore = "0.4"
+sha2 = "0.10"
+
+[dev-dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }

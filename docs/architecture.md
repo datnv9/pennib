@@ -4,52 +4,52 @@
 
 | Crate | Kind | Purpose |
 |---|---|---|
-| `nib` | binary (`nib.exe`) | GPUI desktop app, CLI dispatcher, Windows integration. Embeds the shell DLL and stub. |
-| `nib-shell` | cdylib (`nib_shell.dll`) + stub bin | Tiny COM `IExplorerCommand` handler for the right-click entries. Optimised for size (opt-level z, about 200 KB). Shares `branding.rs` via `#[path]`. |
-| `nib-sqlite` | lib | Read-only SQLite access (bundled rusqlite with limits and an authorizer/hooks), used by the desktop viewer and the web view. |
-| `nib-md` | lib | Markdown parsing to a document model (pulldown-cmark), plus JSON, YAML and TOML structure parsing. No GUI dependency. |
-| `nib-web` | lib + bin (`nib-web.exe`) | Headless HTTP server (write mode on by default for localhost / Tailscale, `--read-only` to turn it off), web UI assets, the 3-way conflict model `merge3` (also used by the desktop merge view), and the `serve/preview/changes/status/stop` CLI (`nib help agents` = agent recipes). No GUI dependency. |
-| `nib-hl` | lib | Syntax highlighting shared by desktop and web: language detection, tree-sitter (arborium) grammars mapped to VS Code token classes, line lexers. The web server sends its spans to the browser (`synhl.rs`), so both front ends colour code identically. |
+| `pennib` | binary (`pennib.exe`) | GPUI desktop app, CLI dispatcher, Windows integration. Embeds the shell DLL and stub. |
+| `pennib-shell` | cdylib (`pennib_shell.dll`) + stub bin | Tiny COM `IExplorerCommand` handler for the right-click entries. Optimised for size (opt-level z, about 200 KB). Shares `branding.rs` via `#[path]`. |
+| `pennib-sqlite` | lib | Read-only SQLite access (bundled rusqlite with limits and an authorizer/hooks), used by the desktop viewer and the web view. |
+| `pennib-md` | lib | Markdown parsing to a document model (pulldown-cmark), plus JSON, YAML and TOML structure parsing. No GUI dependency. |
+| `pennib-web` | lib + bin (`pennib-web.exe`) | Headless HTTP server (write mode on by default for localhost / Tailscale, `--read-only` to turn it off), web UI assets, the 3-way conflict model `merge3` (also used by the desktop merge view), and the `serve/preview/changes/status/stop` CLI (`pennib help agents` = agent recipes). No GUI dependency. |
+| `pennib-hl` | lib | Syntax highlighting shared by desktop and web: language detection, tree-sitter (arborium) grammars mapped to VS Code token classes, line lexers. The web server sends its spans to the browser (`synhl.rs`), so both front ends colour code identically. |
 
 ```mermaid
 flowchart LR
-  nib[nib: GPUI app + CLI] --> web[nib-web]
-  nib --> md[nib-md]
-  nib --> sql[nib-sqlite]
+  pennib[pennib: GPUI app + CLI] --> web[pennib-web]
+  pennib --> md[pennib-md]
+  pennib --> sql[pennib-sqlite]
   web --> md
   web --> sql
-  nib --> hl[nib-hl]
+  pennib --> hl[pennib-hl]
   web --> hl
-  nib -. build.rs embeds .-> shell[nib-shell: dll + stub]
+  pennib -. build.rs embeds .-> shell[pennib-shell: dll + stub]
   shell -. COM, Explorer .-> explorer[Windows Explorer menu]
   web --> browser[Browser / phone]
-  nib --> wv[WebView2 for HTML, Mermaid]
-  nib --> git[git CLI]
+  pennib --> wv[WebView2 for HTML, Mermaid]
+  pennib --> git[git CLI]
   web --> git
 ```
 
-## Module map of `crates/nib/src`
+## Module map of `crates/pennib/src`
 
-- Entry and shell: `main.rs` (app state, window, key handling, menus, rendering), `cli.rs` (dispatch of `serve|preview|changes|status|stop|help`, share-over-web helpers), `sys.rs` (settings, data dir, portable mode, right-click menu install, PATH, purge via `nib_web::cleanup`, git path via `nib_web::gitbin`), `branding.rs` (names, labels, CLSIDs in one place), `theme.rs` (Dark/Light Modern palettes).
-- Text: `doc.rs` (read-only mmap document with parallel sparse line index), `buf.rs` (rope editor, undo, save), `hl.rs` (per-tab incremental tree-sitter state; grammars, token classes and lexers come from `nib-hl`), `search.rs` (parallel in-file and folder search), `input.rs` (single-line text field), `panes.rs` (1 to 3 editor panes).
+- Entry and shell: `main.rs` (app state, window, key handling, menus, rendering), `cli.rs` (dispatch of `serve|preview|changes|status|stop|help`, share-over-web helpers), `sys.rs` (settings, data dir, portable mode, right-click menu install, PATH, purge via `pennib_web::cleanup`, git path via `pennib_web::gitbin`), `branding.rs` (names, labels, CLSIDs in one place), `theme.rs` (Dark/Light Modern palettes).
+- Text: `doc.rs` (read-only mmap document with parallel sparse line index), `buf.rs` (rope editor, undo, save), `hl.rs` (per-tab incremental tree-sitter state; grammars, token classes and lexers come from `pennib-hl`), `search.rs` (parallel in-file and folder search), `input.rs` (single-line text field), `panes.rs` (1 to 3 editor panes).
 - Files: `fsys.rs` (lazy tree rows), `treeops.rs` (context menu, rename, new, recycle-bin delete, language picker), `fileicons.rs`, `fileicons_table.rs` (generated by `tools/gen-fileicons.mjs`).
 - Git: `git.rs` (repo detection, `status --porcelain=v2`), `review.rs` (Changes list and diff tabs), `patch.rs` (line-level patch builder), `merge.rs` (3-way merge), `blame.rs`, `compare.rs`.
 - Views: `views.rs` (tab kinds, routing by extension or header sniff), `preview.rs` (Markdown/HTML draw), `structview.rs` (CSV, JSON, YAML, TOML), `sqlview.rs`, `imgview.rs`, `mermaid.rs`, `webview.rs` (WebView2 via wry), `term.rs` (alacritty_terminal + ConPTY).
 
-`crates/nib-web/src`: `server.rs` (lifecycle, auth, routing), `http.rs` (own minimal HTTP/1.1 on std::net), `sec.rs` (confinement, secrets list, Host/Origin, lockout), `api.rs`, `gitx.rs`, `frames.rs` (sandboxed frames), `ui.rs` + `assets/` (embedded static UI, vendored mermaid), `cli.rs`, `sys.rs`, `gitbin.rs` (which git.exe to run: PATH, install folders, then the portable MinGit downloaded by `nib setup git` into `nib-git\` next to the exe, SHA-256 pinned; winget fallback), `cleanup.rs` (`nib uninstall`: stops servers, deletes the portable Git, Nib's own files in the data folders and stale temp folders; foreign files are kept, links are never followed).
+`crates/pennib-web/src`: `server.rs` (lifecycle, auth, routing), `http.rs` (own minimal HTTP/1.1 on std::net), `sec.rs` (confinement, secrets list, Host/Origin, lockout), `api.rs`, `gitx.rs`, `frames.rs` (sandboxed frames), `ui.rs` + `assets/` (embedded static UI, vendored mermaid), `cli.rs`, `sys.rs`, `gitbin.rs` (which git.exe to run: PATH, install folders, then the portable MinGit downloaded by `pennib setup git` into `pennib-git\` next to the exe, SHA-256 pinned; winget fallback), `cleanup.rs` (`pennib uninstall`: stops servers, deletes the portable Git, Pennib's own files in the data folders and stale temp folders; foreign files are kept, links are never followed).
 
 ## Data flow
 
 1. Open: path -> `views` routes by extension/sniff -> text goes to `doc.rs` (mmap, background line index) -> `hl.rs` colours only the visible viewport -> GPUI renders virtualised rows.
 2. Edit: first edit converts to a `buf.rs` rope; save writes atomically after checking the on-disk mtime (conflict prompt on mismatch).
 3. Review: `git.rs` runs `git status` in the background -> `review.rs` lists changes -> selecting lines builds a patch in `patch.rs` -> applied with `git apply` to the index (stage/unstage) or working tree (reject).
-4. Web: `nib preview` finds a running server (state files) that covers the path, or spawns `nib serve --background`, and prints a deep link.
+4. Web: `pennib preview` finds a running server (state files) that covers the path, or spawns `pennib serve --background`, and prints a deep link.
 
 ## Threading
 
 - UI thread: GPUI rendering and input only.
 - Background executor: line indexing (rayon, 8 MB chunks), search, git, blame, SQLite, directory reads. Results come back through channels to the UI.
-- Terminal: wakes on pty events only; idle CPU is zero. `Nib.terms` is a flat list; each `TermPanel` has a `group` (= tab), and terminals of the active group are drawn side by side (`term_new(dir, split)`, `term_close_id`, hooks `tnew tsplit tswitch tcount tright`).
+- Terminal: wakes on pty events only; idle CPU is zero. `Pennib.terms` is a flat list; each `TermPanel` has a `group` (= tab), and terminals of the active group are drawn side by side (`term_new(dir, split)`, `term_close_id`, hooks `tnew tsplit tswitch tcount tright`).
 - Web server: one accept thread plus a thread per connection (1 MB stack, per-IP cap, one request per connection).
 - WebView2: created lazily on first HTML or Mermaid use.
 

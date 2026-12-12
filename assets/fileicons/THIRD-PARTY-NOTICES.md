@@ -5,7 +5,7 @@
 The SVG icons in this directory and the extension/filename/folder mapping tables derived from them are taken from
 **Material Icon Theme** 5.41.0 by Material Extensions
 (https://github.com/material-extensions/vscode-material-icon-theme, npm package `material-icon-theme`),
-licensed under the MIT License. Only the icons Nib uses are included (files are minified, otherwise unmodified).
+licensed under the MIT License. Only the icons Pennib uses are included (files are minified, otherwise unmodified).
 Language and product logos remain the property of their respective owners.
 
 The MIT License (MIT)

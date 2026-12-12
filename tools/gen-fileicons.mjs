@@ -2,7 +2,7 @@
 // usage: node tools/gen-fileicons.mjs <path-to-npm-package material-icon-theme (unpacked "package")>
 // Reads the theme's own mapping JSON (dist/material-icons.json), keeps only the icons reachable from the curated
 // probe lists below (plus every alias of those icons), copies the minified SVGs to assets/fileicons/ and emits
-// crates/nib/src/fileicons_table.rs (sorted slices, binary search at runtime, no phf).
+// crates/pennib/src/fileicons_table.rs (sorted slices, binary search at runtime, no phf).
 import fs from 'node:fs';
 import path from 'node:path';
 const pkg = process.argv[2];
@@ -60,7 +60,7 @@ rs += `pub static EXT: &[(&str, u16)] = &[${ext.map(([k, v]) => `(${q(k)}, ${nee
 rs += `pub static NAME: &[(&str, u16)] = &[${nam.map(([k, v]) => `(${q(k)}, ${need(v)})`).join(', ')}];\n`;
 rs += `pub static LANG: &[(&str, u16)] = &[${lang.map(([k, v]) => `(${q(k)}, ${need(v)})`).join(', ')}];\n`;
 rs += `/// folder name -> (closed icon, open icon)\npub static DIR: &[(&str, u16, u16)] = &[${dirs.map(([k, v]) => `(${q(k)}, ${need(v)}, ${need(FDX[k])})`).join(', ')}];\n`;
-fs.writeFileSync(path.join(root, 'crates/nib/src/fileicons_table.rs'), rs);
+fs.writeFileSync(path.join(root, 'crates/pennib/src/fileicons_table.rs'), rs);
 
 const lic = fs.readFileSync(path.join(pkg, 'LICENSE'), 'utf8').trim();
 fs.writeFileSync(path.join(outDir, 'THIRD-PARTY-NOTICES.md'), `# Third-party notices
@@ -70,7 +70,7 @@ fs.writeFileSync(path.join(outDir, 'THIRD-PARTY-NOTICES.md'), `# Third-party not
 The SVG icons in this directory and the extension/filename/folder mapping tables derived from them are taken from
 **Material Icon Theme** ${ver} by Material Extensions
 (https://github.com/material-extensions/vscode-material-icon-theme, npm package \`material-icon-theme\`),
-licensed under the MIT License. Only the icons Nib uses are included (files are minified, otherwise unmodified).
+licensed under the MIT License. Only the icons Pennib uses are included (files are minified, otherwise unmodified).
 Language and product logos remain the property of their respective owners.
 
 ${lic}

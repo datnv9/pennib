@@ -1,8 +1,8 @@
 [workspace]
-members = ["crates/nib", "crates/nib-shell", "crates/nib-sqlite", "crates/nib-md", "crates/nib-web", "crates/nib-hl"]
+members = ["crates/pennib", "crates/pennib-shell", "crates/pennib-sqlite", "crates/pennib-md", "crates/pennib-web", "crates/pennib-hl"]
 resolver = "2"
-# nib-shell is a Windows-only crate (shell handler dll): not part of default builds/tests.
-default-members = ["crates/nib", "crates/nib-sqlite", "crates/nib-md", "crates/nib-web", "crates/nib-hl"]
+# pennib-shell is a Windows-only crate (shell handler dll): not part of default builds/tests.
+default-members = ["crates/pennib", "crates/pennib-sqlite", "crates/pennib-md", "crates/pennib-web", "crates/pennib-hl"]
 
 [profile.release]
 opt-level = 3
@@ -12,7 +12,7 @@ panic = "abort"
 strip = "symbols"
 
 # The shell handler dll must stay tiny (~200 KB).
-[profile.release.package.nib-shell]
+[profile.release.package.pennib-shell]
 opt-level = "z"
 
 # Local fix for the caption-button hit test, see vendor/gpui-pre-windows/PATCHED.md

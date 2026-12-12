@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Nib</string>
+	<string>Pennib</string>
 	<key>CFBundleDisplayName</key>
-	<string>Nib</string>
+	<string>Pennib</string>
 	<key>CFBundleIdentifier</key>
-	<string>vn.nib.editor</string>
+	<string>vn.pennib.editor</string>
 	<key>CFBundleExecutable</key>
-	<string>nib</string>
+	<string>pennib</string>
 	<key>CFBundleIconFile</key>
-	<string>nib</string>
+	<string>pennib</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleInfoDictionaryVersion</key>

@@ -1,4 +1,4 @@
-# Nib
+# Pennib
 
 A small, fast, native Windows editor for one job: opening a project quickly so a human can review what an AI agent did.
 
@@ -10,7 +10,7 @@ Version 0.1.0 (pre-release). Windows 10/11, x64.
 
 Coding agents now write most of the code. The human's work has moved from typing to reviewing: open the repository, read files, look at the diff, keep the good hunks, throw away the bad ones. A full IDE is a heavy tool for that. It loads extensions, indexes the project, starts language servers, and takes seconds to open.
 
-Nib is built for the review loop only:
+Pennib is built for the review loop only:
 
 - Open a folder or file and see it almost immediately. Files are memory-mapped, so very large files open without being read in full.
 - Read text with syntax colours, search, and look at git changes.
@@ -63,12 +63,12 @@ Terminal
 - Several terminals: tabs (`+`, Ctrl+Shift+`, Ctrl+Tab to cycle) and split panes side by side in one tab (`◫`, Ctrl+Shift+5). Click a pane to focus it. Right-click copies the selection, or pastes when nothing is selected (also Ctrl+Shift+C / Ctrl+Shift+V, Shift+Insert).
 
 Windows integration
-- Right-click "Open with Nib" on files and "Open folder in Nib" on folders (Windows 11 top-level menu, classic menu fallback).
+- Right-click "Open with Pennib" on files and "Open folder in Pennib" on folders (Windows 11 top-level menu, classic menu fallback).
 - Optional PATH entry for the current user (no admin).
-- Default editor: `nib --associate` or Help > Default Editor for Code Files… registers about 120 code and text types so double-click opens them in Nib (per user, no admin, `--unassociate` undoes it and restores earlier defaults). Windows keeps the last word: a type you gave to another app, or one several apps claim, is switched by you in Settings > Default apps > Nib or the one-time "Select an app" box. Scripts that run on double-click (.py, .js, .ps1, .bat...) and browser/Excel types stay where they are; Nib is in their Open with list.
+- Default editor: `pennib --associate` or Help > Default Editor for Code Files… registers about 120 code and text types so double-click opens them in Pennib (per user, no admin, `--unassociate` undoes it and restores earlier defaults). Windows keeps the last word: a type you gave to another app, or one several apps claim, is switched by you in Settings > Default apps > Pennib or the one-time "Select an app" box. Scripts that run on double-click (.py, .js, .ps1, .bat...) and browser/Excel types stay where they are; Pennib is in their Open with list.
 
 Web view (for agents and phones)
-- `nib serve`, `nib preview`, `nib changes`: a web UI over a token-protected server (`--read-only` for view only). See [docs/web-remote.md](docs/web-remote.md).
+- `pennib serve`, `pennib preview`, `pennib changes`: a web UI over a token-protected server (`--read-only` for view only). See [docs/web-remote.md](docs/web-remote.md).
 
 ## Keyboard shortcuts
 
@@ -94,9 +94,9 @@ Web view (for agents and phones)
 
 ## Quick start
 
-1. Download `nib-<version>-windows-x64.zip` from the GitHub Releases page (check it against the `.sha256` file), unzip it, or build from source. `nib.exe` is one self-contained file; see [docs/install.md](docs/install.md).
-2. Run it, then File > Open Folder. Or from a terminal: `nib C:\path\to\project`.
-3. Optional: `nib --install-menu --add-to-path` for the right-click entry and `nib` on PATH.
+1. Download `pennib-<version>-windows-x64.zip` from the GitHub Releases page (check it against the `.sha256` file), unzip it, or build from source. `pennib.exe` is one self-contained file; see [docs/install.md](docs/install.md).
+2. Run it, then File > Open Folder. Or from a terminal: `pennib C:\path\to\project`.
+3. Optional: `pennib --install-menu --add-to-path` for the right-click entry and `pennib` on PATH.
 
 Build from source:
 
@@ -104,47 +104,47 @@ Build from source:
 cargo build --release --workspace
 ```
 
-The toolchain is pinned in `rust-toolchain.toml`. Output: `target\release\nib.exe`.
+The toolchain is pinned in `rust-toolchain.toml`. Output: `target\release\pennib.exe`.
 
 ## Linux / macOS
 
-Releases also carry `nib-<version>-linux-x64.tar.gz` (`nib`, `nib-web`, `nib.desktop`, `nib.png`) and, for macOS, `nib-<version>-macos-arm64-app.zip` / `macos-x64-app.zip` (`Nib.app`) plus bare-binary `.tar.gz` files. Check each against its `.sha256`.
+Releases also carry `pennib-<version>-linux-x64.tar.gz` (`pennib`, `pennib-web`, `pennib.desktop`, `pennib.png`) and, for macOS, `pennib-<version>-macos-arm64-app.zip` / `macos-x64-app.zip` (`Pennib.app`) plus bare-binary `.tar.gz` files. Check each against its `.sha256`.
 
-- Linux: needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or newer), a GPU/Vulkan or GL driver and the runtime packages `libxcb1 libxkbcommon0 libxkbcommon-x11-0` (`nib-web` needs none of them). Unpack, run `./nib`. `nib --associate` writes `~/.local/share/applications/nib.desktop` (and the icon) and sets Nib as the default editor via `xdg-mime`; `nib uninstall` undoes it. Git must be on PATH (`nib setup git` prints the install command). Building needs: `build-essential pkg-config clang cmake libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev libssl-dev libzstd-dev` (Ubuntu/Debian names), then `cargo build --release -p nib -p nib-web`.
-- macOS: unzip `Nib.app` and move it to Applications. The build is unsigned and not notarized: right-click > Open the first time, or `xattr -dr com.apple.quarantine Nib.app`. Settings and data live in `~/Library/Application Support/Nib`. Build from source: `cargo build --release -p nib -p nib-web`.
+- Linux: needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or newer), a GPU/Vulkan or GL driver and the runtime packages `libxcb1 libxkbcommon0 libxkbcommon-x11-0` (`pennib-web` needs none of them). Unpack, run `./pennib`. `pennib --associate` writes `~/.local/share/applications/pennib.desktop` (and the icon) and sets Pennib as the default editor via `xdg-mime`; `pennib uninstall` undoes it. Git must be on PATH (`pennib setup git` prints the install command). Building needs: `build-essential pkg-config clang cmake libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libfreetype-dev libssl-dev libzstd-dev` (Ubuntu/Debian names), then `cargo build --release -p pennib -p pennib-web`.
+- macOS: unzip `Pennib.app` and move it to Applications. The build is unsigned and not notarized: right-click > Open the first time, or `xattr -dr com.apple.quarantine Pennib.app`. Settings and data live in `~/Library/Application Support/Pennib`. Build from source: `cargo build --release -p pennib -p pennib-web`.
 - Shortcuts: on macOS use Cmd where this page says Ctrl (Cmd+Q quits). The terminal keeps the real Ctrl.
-- Not available outside Windows: the Explorer right-click menu, Add to PATH (put `nib` somewhere on PATH yourself), and the embedded HTML/Mermaid preview (HTML opens in the browser; Mermaid shows a note). Default editor: Linux via `nib --associate`; on macOS use Finder > Get Info > Open with > Change All.
-- Files go to the Trash through `gio trash` / `trash-put` (Linux) or Finder (macOS); if none is available Nib refuses instead of deleting for good.
+- Not available outside Windows: the Explorer right-click menu, Add to PATH (put `pennib` somewhere on PATH yourself), and the embedded HTML/Mermaid preview (HTML opens in the browser; Mermaid shows a note). Default editor: Linux via `pennib --associate`; on macOS use Finder > Get Info > Open with > Change All.
+- Files go to the Trash through `gio trash` / `trash-put` (Linux) or Finder (macOS); if none is available Pennib refuses instead of deleting for good.
 - The macOS build has not been run by the author yet; it is built and tested by GitHub Actions only.
 
 ## Review workflow
 
-1. Let the agent finish. Open the project in Nib (right-click the folder, or `nib .`).
+1. Let the agent finish. Open the project in Pennib (right-click the folder, or `pennib .`).
 2. Switch the sidebar to Changes. Click a file to open its diff (Changes / Full file at the top switches between the changed parts and the whole file).
 3. Read each hunk. Select lines and Stage selection to accept them, or Reject selection to discard them. Use Stage all to accept everything, or Discard file to drop a file's unstaged edits.
 4. Use blame to see which lines are committed history and which are uncommitted.
 5. Use Compare to diff two arbitrary files, for example an agent's generated output against a reference.
-6. Commit with your usual git tool; Nib does not commit.
+6. Commit with your usual git tool; Pennib does not commit.
 
-From an agent or script, `nib changes` and `nib preview` hand you a link for the same review in a browser, including on a phone.
+From an agent or script, `pennib changes` and `pennib preview` hand you a link for the same review in a browser, including on a phone.
 
 ## Command line
 
 ```
-nib [PATH...]                       open files/folders in the editor
-nib serve [PATH...] [options]       start the web view (default: current folder, 127.0.0.1)
-nib preview PATH [--line N] [--diff] [--changes] [--json]
-nib changes [DIR] [--json]          link to the git changes review of DIR
-nib status [--json]                 list running servers
-nib stop [--port N]                 stop servers (also: nib serve --stop)
-nib setup git [--winget | --status] get git when the PC has none (portable MinGit next to nib.exe)
-nib uninstall [--yes]               remove menu, PATH entry and every file nib made; only nib.exe stays
-nib --version | help
+pennib [PATH...]                       open files/folders in the editor
+pennib serve [PATH...] [options]       start the web view (default: current folder, 127.0.0.1)
+pennib preview PATH [--line N] [--diff] [--changes] [--json]
+pennib changes [DIR] [--json]          link to the git changes review of DIR
+pennib status [--json]                 list running servers
+pennib stop [--port N]                 stop servers (also: pennib serve --stop)
+pennib setup git [--winget | --status] get git when the PC has none (portable MinGit next to pennib.exe)
+pennib uninstall [--yes]               remove menu, PATH entry and every file pennib made; only pennib.exe stays
+pennib --version | help
 serve options: --addr IP  --port N  --lan  --tailscale  --ttl 8h  --idle-timeout D  --background  --json
                --token T  --allow-secrets-files  --trust-git  --log FILE
-nib --install-menu | --uninstall-menu | --purge | --status
-nib --add-to-path | --remove-path | --path-status
-nib --associate | --unassociate [--force] | --assoc-status
+pennib --install-menu | --uninstall-menu | --purge | --status
+pennib --add-to-path | --remove-path | --path-status
+pennib --associate | --unassociate [--force] | --assoc-status
 ```
 
 Exit codes: 0 ok, 1 error, 2 usage. Machine-readable output: add `--json`.
@@ -155,32 +155,32 @@ Paste into AGENTS.md or CLAUDE.md:
 
 ```
 ## Showing the human what to review
-Nib is installed. Do not paste long diffs into chat. Give the human a link instead.
-Full recipes: run `nib help agents` (or `nib agents`).
-- Changed files for review:   nib changes --json
-- A specific file and line:   nib preview path/to/file --line 42 --json
-- A specific file's diff:     nib preview path/to/file --diff --json
+Pennib is installed. Do not paste long diffs into chat. Give the human a link instead.
+Full recipes: run `pennib help agents` (or `pennib agents`).
+- Changed files for review:   pennib changes --json
+- A specific file and line:   pennib preview path/to/file --line 42 --json
+- A specific file's diff:     pennib preview path/to/file --diff --json
 Each command prints one JSON line with a "url" field (it starts a loopback server if none runs).
 Show that url to the human. The server expires after 8 hours. Add --read-only when the human only wants to look.
 Human on a phone / another device: add --tailscale to the same command (127.0.0.1 links only work on this PC).
-Stop it when finished: nib stop
+Stop it when finished: pennib stop
 Never print or log the token part of the url (?t=...) anywhere except to the human who asked.
 ```
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Bundled third-party assets keep their own licenses (file icons: `assets/fileicons/THIRD-PARTY-NOTICES.md`; Mermaid: `crates/nib-web/assets/vendor/LICENSE-mermaid`).
+MIT, see [LICENSE](LICENSE). Bundled third-party assets keep their own licenses (file icons: `assets/fileicons/THIRD-PARTY-NOTICES.md`; Mermaid: `crates/pennib-web/assets/vendor/LICENSE-mermaid`).
 
 ## Known limitations
 
 - Windows 10/11 x64 is the main target. Linux (x86_64) and macOS builds exist (see "Linux / macOS"); macOS is untested by hand.
 - No installer and no signed binary yet; releases are portable zips with a SHA256 checksum. See "Packaging gaps" in [docs/install.md](docs/install.md). Unsigned exes may trigger SmartScreen.
-- The Windows 11 top-level right-click entry needs Developer Mode on (no admin, no certificate). Without it, or on Windows 10, Nib falls back to the classic menu (under "Show more options" on Windows 11).
+- The Windows 11 top-level right-click entry needs Developer Mode on (no admin, no certificate). Without it, or on Windows 10, Pennib falls back to the classic menu (under "Show more options" on Windows 11).
 - HTML and Mermaid preview in the desktop app need the WebView2 runtime. Without it, those previews report it is unavailable; everything else still works.
 - The C runtime is linked statically (`.cargo/config.toml`), so no Visual C++ Redistributable is needed.
 - Basic editor: no multi-cursor, no code folding, no completion, no LSP, no spell check.
 - Tree-sitter highlighting is limited to files of 1 MB or less; larger files use a simpler lexer.
-- Write mode (stage, unstage, discard, commit, edit text files, resolve merge conflicts; never a terminal) is on by default for `nib serve` on localhost and `--tailscale` (`nib preview` / `nib changes` links are read-only unless `--allow-edit`); `--read-only` turns it off and `--lan` is always read-only. The browser must press "Enable editing" and type the arm code that the server prints (`EDIT ENABLED - arm code: XXXX-XXXX`, also in `arm-code-<port>.txt` in the Nib data folder); the code is never sent over HTTP, so the url token alone can only read. With `--tailscale`, your own Tailscale devices (same user per `tailscale whois`, not tagged or shared) need no code, for 30 min without a change / 8 h at most; anyone else needs the code. With the code: 15 min idle, 60 min max from the first arm, one armed session at a time. Every write is logged as a JSON line in `audit.log` in the Nib data folder. `--lan` is plain HTTP.
-- Git features need git. A PC without it: the app offers to download portable Git (official MinGit, SHA-256 checked) into `nib-git\` next to `nib.exe`, or Help > Get Git…, or `nib setup git`; winget (system-wide Git for Windows) is the fallback. Blame and write operations work only in repositories you have marked as trusted in the app.
-- Right-click menu, PATH, default editor and "Delete all data" operations touch the registry and user PATH; they are reversible with the matching `--uninstall-menu`, `--remove-path`, `--unassociate` commands. `nib uninstall` (same as "Delete all data", `--purge`) removes all of it plus every file nib created or downloaded, so only `nib.exe` is left.
+- Write mode (stage, unstage, discard, commit, edit text files, resolve merge conflicts; never a terminal) is on by default for `pennib serve` on localhost and `--tailscale` (`pennib preview` / `pennib changes` links are read-only unless `--allow-edit`); `--read-only` turns it off and `--lan` is always read-only. The browser must press "Enable editing" and type the arm code that the server prints (`EDIT ENABLED - arm code: XXXX-XXXX`, also in `arm-code-<port>.txt` in the Pennib data folder); the code is never sent over HTTP, so the url token alone can only read. With `--tailscale`, your own Tailscale devices (same user per `tailscale whois`, not tagged or shared) need no code, for 30 min without a change / 8 h at most; anyone else needs the code. With the code: 15 min idle, 60 min max from the first arm, one armed session at a time. Every write is logged as a JSON line in `audit.log` in the Pennib data folder. `--lan` is plain HTTP.
+- Git features need git. A PC without it: the app offers to download portable Git (official MinGit, SHA-256 checked) into `pennib-git\` next to `pennib.exe`, or Help > Get Git…, or `pennib setup git`; winget (system-wide Git for Windows) is the fallback. Blame and write operations work only in repositories you have marked as trusted in the app.
+- Right-click menu, PATH, default editor and "Delete all data" operations touch the registry and user PATH; they are reversible with the matching `--uninstall-menu`, `--remove-path`, `--unassociate` commands. `pennib uninstall` (same as "Delete all data", `--purge`) removes all of it plus every file pennib created or downloaded, so only `pennib.exe` is left.
 - Tests were mostly automated plus screenshots on one machine (Windows 11 build 26300). Several dialogs and light-theme screens have not been checked by hand.
