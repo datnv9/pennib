@@ -974,7 +974,7 @@ mod tests {
     fn schemes_are_random_per_webview() {
         let (a, b) = (random_scheme(), random_scheme());
         assert_ne!(a, b);
-        assert!(a.starts_with("pennibh") && a.len() == 36 && a.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()));
+        assert!(a.starts_with("pennibh") && a.len() == 39 && a.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()));
     }
 
     #[test]

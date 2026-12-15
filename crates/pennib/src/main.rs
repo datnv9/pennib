@@ -27,6 +27,7 @@ mod review;
 mod search;
 mod sys;
 mod term;
+mod trust;
 mod theme;
 mod treeops;
 #[cfg(windows)]
@@ -62,7 +63,7 @@ const ICON_PNG: &[u8] = include_bytes!("../../../assets/icon/app-44.png");
 #[derive(Clone, Copy, PartialEq)]
 enum Act {
     Sep, Off, OpenFile, OpenFolder, CloseTab, Save, SaveAll, Quit, Find, Replace, FindInFiles, Goto, QuickOpen,
-    CompareFiles, CompareActive, TermToggle, TermNew, TermSplit, BlameInline, BlameGutter, Col(u8), SplitRight, JoinPane, FocusNext, Theme(Option<bool>), GitChanges, GitRefresh, Install, Remove, Purge, GetGit, About, Share, PathToggle, Assoc,
+    CompareFiles, CompareActive, TermToggle, TermNew, TermSplit, BlameInline, BlameGutter, Col(u8), SplitRight, JoinPane, FocusNext, Theme(Option<bool>), GitChanges, GitRefresh, GitForget, Install, Remove, Purge, GetGit, About, Share, PathToggle, Assoc,
 }
 
 #[derive(Clone)]
@@ -1820,6 +1821,7 @@ This can take a few seconds.")));
                 ("Column: Size", "", Act::Col(1), self.cols & 1 != 0), ("Column: Modified", "", Act::Col(2), self.cols & 2 != 0), ("Column: Created", "", Act::Col(4), self.cols & 4 != 0), ("Column: Type", "", Act::Col(8), self.cols & 8 != 0), ("", "", Act::Sep, false),
                 ("Split Editor Right", "Ctrl+\\", Act::SplitRight, false), ("Close Pane / Join", "", Act::JoinPane, self.panes.len() < 2), ("Focus Next Pane", "Ctrl+K Ctrl+→", Act::FocusNext, self.panes.len() < 2)],
             3 => vec![("Show Changes", "", Act::GitChanges, false), ("Refresh", "", Act::GitRefresh, false), ("", "", Act::Sep, false),
+                ("Forget trust for this folder", "", Act::GitForget, self.git_root.is_none()), ("", "", Act::Sep, false),
                 ("Toggle line blame (inline)", "", Act::BlameInline, self.blame_inline), ("Toggle blame gutter", "", Act::BlameGutter, self.blame_gutter)],
             4 => vec![(if self.term_open { "Hide Terminal" } else { "Show Terminal" }, "Ctrl+`", Act::TermToggle, false), ("New Terminal", "Ctrl+Shift+`", Act::TermNew, false), ("Split Terminal", "Ctrl+Shift+5", Act::TermSplit, !self.term_open || self.terms.is_empty())],
             _ => {
@@ -1873,6 +1875,7 @@ This can take a few seconds.")));
             Act::Purge => self.dialog = Some(Dialog::Purge),
             Act::Assoc => self.assoc_job(false, cx),
             Act::GetGit => self.dialog = Some(Dialog::GetGit),
+            Act::GitForget => { if let Some(r) = self.git_root.clone() { let _ = trust::remove(&r); self.git_trust = Some(false); self.changes.clear(); cx.notify(); } }
             Act::Share => self.share_open(),
             Act::PathToggle => self.menu_job_titled("PATH".into(), "Updating the user PATH...", || { let r = if cli::path_on_cached() { sys::path_remove_exe() } else { sys::path_add_exe() }; cli::path_refresh(); match r { Ok(m) | Err(m) => m } }, cx),
             Act::About => self.menu_job_titled(format!("About {}", branding::APP_NAME), "Reading status...", || format!("{} {} - tiny code editor
@@ -2228,6 +2231,7 @@ fn menu_tip(label: &str) -> &'static str {
         "Delete all data…" => "Remove everything Pennib wrote (menu entries, PATH, settings, logs); asks to confirm",
         "About" => "Show the version, licences and install status",
         "Get Git…" => "Download or install Git; Pennib needs it for changes, diffs and blame",
+        "Forget trust for this folder" => "Stop remembering this repository as trusted: git turns off now; you are asked again next time you open it",
         _ => "",
     }
 }
@@ -2450,12 +2454,13 @@ impl Render for Pennib {
                     .child(small_btn("cf-save", "Save", true, p).tooltip(crate::tip("Save the file, then close the tab (Enter)")).px_3().on_click(cx.listener(move |this, _, _, cx| { if let Some(i) = this.tab_ix(id) { this.save_and_close(i, cx); } else { this.confirm = None; cx.notify(); } }))))));
         }
         if self.git_root.is_some() && self.git_trust.is_none() {
-            modals.push(modal("trust-modal", 440., p, |c| c
+            modals.push(modal("trust-modal", 460., p, |c| c
                 .child(div().text_sm().text_color(p.fg).child("Trust this folder to run git?"))
-                .child(div().text_xs().text_color(p.fg_dim).child(format!("This folder is a git repository. Its settings can make git run programs on your computer. Only trust folders from a source you know. The choice is kept until {} is closed.", branding::APP_NAME)))
+                .child(div().text_xs().text_color(p.fg_dim).child("This folder is a git repository. Its settings can make git run programs on your computer. Only trust folders from a source you know. \"Always trust\" remembers this repository (Git menu > Forget trust to undo)."))
                 .child(h_flex().gap_2().justify_end()
                     .child(small_btn("tr-no", "Not now", false, p).tooltip(crate::tip("Do not run git for this folder; changes, diffs and blame stay off until Pennib restarts")).px_3().on_click(cx.listener(|this, _, _, cx| { this.git_trust = Some(false); cx.notify(); })))
-                    .child(small_btn("tr-yes", "Trust and use git", true, p).tooltip(crate::tip("Allow git to run in this folder; its repository settings may start programs")).px_3().on_click(cx.listener(|this, _, _, cx| { this.git_trust = Some(true); this.refresh_git(cx); cx.notify(); }))))));
+                    .child(small_btn("tr-once", "Trust this time", false, p).tooltip(crate::tip("Allow git in this folder until Pennib closes; asks again next time")).px_3().on_click(cx.listener(|this, _, _, cx| { this.git_trust = Some(true); this.refresh_git(cx); cx.notify(); })))
+                    .child(small_btn("tr-yes", "Always trust", true, p).tooltip(crate::tip("Allow git in this repository and remember it; its repository settings may start programs")).px_3().on_click(cx.listener(|this, _, _, cx| { if let Some(r) = this.git_root.clone() { let _ = trust::add(&r); } this.git_trust = Some(true); this.refresh_git(cx); cx.notify(); }))))));
         }
         if let Some(m) = self.diff_confirm(p, cx) { modals.push(m); }
         if self.quit_confirm {

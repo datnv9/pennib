@@ -69,7 +69,7 @@ Git change review
 - Changes list in the sidebar; split or unified diff per file, showing the changes (gaps expand on click) or the full file. Right-click an entry: open changes or file, Reveal in Files (switches to the file tree with the folders opened), stage, discard.
 - Stage / unstage / reject a selection of lines, stage all / unstage all, discard a file (with confirmation).
 - 3-way merge view (ours | result | theirs) for conflicts.
-- Blame like GitLens: inline blame on the current line, optional blame gutter, hover card with commit details. Runs off the UI thread, only in repositories you have trusted.
+- Blame like GitLens: inline blame on the current line, optional blame gutter, hover card with commit details. Runs off the UI thread, only in repositories you have trusted. The trust prompt offers "Trust this time" or "Always trust"; remembered repositories are listed in `trusted-repos.txt` in the data folder, and Git > Forget trust for this folder removes one.
 - Compare any two files, inside or outside a repository.
 - Git is called through the git CLI, with repository config neutralised (no fsmonitor, external diff, textconv, hooks or pager).
 

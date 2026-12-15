@@ -109,6 +109,7 @@ pub fn build_deco(v: &[Change]) -> (Deco, Deco) {
 impl Pennib {
     pub fn init_git(&mut self) {
         self.git_root = self.root.as_ref().and_then(|r| git::find_repo_root(r));
+        if self.git_trust.is_none() && self.git_root.as_deref().is_some_and(crate::trust::is_trusted) { self.git_trust = Some(true); }
     }
 
     /// Loads one diff tab's content off the UI thread and applies it when done.
