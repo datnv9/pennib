@@ -4,7 +4,7 @@ A small, fast, native Windows editor for one job: opening a project quickly so a
 
 Vietnamese version: [README.vi.md](README.vi.md). More detail: [docs/install.md](docs/install.md), [docs/architecture.md](docs/architecture.md), [docs/web-remote.md](docs/web-remote.md).
 
-Version 0.1.0 (pre-release). Windows 10/11, x64.
+Version 0.1.1 (pre-release). Windows 10/11, x64.
 
 ## Why
 

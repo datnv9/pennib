@@ -4,7 +4,7 @@ Trình soạn thảo native, nhỏ và nhanh cho Windows, làm đúng một vi�
 
 Bản tiếng Anh: [README.md](README.md). Chi tiết (tiếng Anh): [docs/install.md](docs/install.md), [docs/architecture.md](docs/architecture.md), [docs/web-remote.md](docs/web-remote.md).
 
-Phiên bản 0.1.0 (chưa phát hành chính thức). Windows 10/11, x64.
+Phiên bản 0.1.1 (chưa phát hành chính thức). Windows 10/11, x64.
 
 ## Vì sao có Pennib
 

@@ -99,5 +99,5 @@ Honest list of what does not exist yet:
 - No installer (MSI, MSIX, NSIS, winget, scoop). Installation is "unzip, run `pennib --install-menu`".
 - The exe is not code-signed. SmartScreen may warn on first run of a downloaded copy.
 - No auto-update.
-- The exe version is 0.1.0 and no changelog exists.
+- The exe version is 0.1.1 and no changelog exists.
 - `crates/pennib/pkg/AppxManifest.xml` is a sparse-package template for the shell menu only; it is not an app package.
