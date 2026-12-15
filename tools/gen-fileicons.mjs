@@ -43,6 +43,9 @@ let bytes = 0;
 const minify = (s) => {
   s = s.replace(/<\?xml[^>]*\?>/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><').trim();
   for (const [, id] of [...s.matchAll(/\sid="([^"]*)"/g)]) if (!s.includes('#' + id)) s = s.replace(` id="${id}"`, '');
+  // Some upstream icons use a huge viewBox (up to 3473) and no width/height, and the renderer rasterises at the
+  // intrinsic size: one editorconfig icon cost about 600 MB of RAM. Pin every icon to 32x32.
+  if (!/<svg[^>]*\swidth=/.test(s)) s = s.replace('<svg ', '<svg width="32" height="32" ');
   return s;
 };
 for (const n of list) {
