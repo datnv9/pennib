@@ -4,7 +4,7 @@ use crate::sec::{blocked_rel, ApiErr};
 use crate::sys;
 use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -84,9 +84,9 @@ fn filter_overrides(cwd: &Path, trust: Option<&Path>, ceiling: Option<&Path>) ->
 
 #[allow(clippy::too_many_arguments)]
 fn spawn_git(cwd: &Path, trust: Option<&Path>, overrides: &[String], ceiling: Option<&Path>, args: &[&str], timeout: Duration, cap: usize, input: Option<&[u8]>) -> Result<GitOut, String> {
-    let mut cmd = Command::new(crate::gitbin::path());
+    let (mut cmd, wsl) = crate::gitbin::command(cwd, &[("GIT_TERMINAL_PROMPT", "0"), ("GIT_OPTIONAL_LOCKS", "0"), ("GIT_PAGER", "cat"), ("GIT_ASKPASS", ""), ("GIT_CONFIG_NOSYSTEM", "0"), ("GIT_ATTR_NOSYSTEM", "1")]);
     cmd.arg("--no-pager").arg("--no-optional-locks").arg("--literal-pathspecs");
-    let null_file = if cfg!(windows) { "NUL" } else { "/dev/null" };
+    let null_file = if cfg!(windows) && wsl.is_none() { "NUL" } else { "/dev/null" };
     for c in [
         "core.fsmonitor=false",
         "core.quotepath=off",
@@ -108,10 +108,13 @@ fn spawn_git(cwd: &Path, trust: Option<&Path>, overrides: &[String], ceiling: Op
         cmd.arg("-c").arg(c);
     }
     if let Some(t) = trust {
-        cmd.arg("-c").arg(format!("safe.directory={}", t.to_string_lossy().replace('\\', "/")));
+        let t = crate::gitbin::arg_for(&wsl, &t.to_string_lossy());
+        cmd.arg("-c").arg(format!("safe.directory={}", t.replace('\\', "/")));
     }
-    cmd.args(args);
-    cmd.current_dir(cwd);
+    cmd.args(args.iter().map(|a| crate::gitbin::arg_for(&wsl, a)));
+    if wsl.is_none() {
+        cmd.current_dir(cwd); // inside WSL the folder is `--cd`
+    }
     cmd.env("GIT_TERMINAL_PROMPT", "0").env("GIT_OPTIONAL_LOCKS", "0").env("GIT_PAGER", "cat").env("GIT_ASKPASS", "").env("GIT_CONFIG_NOSYSTEM", "0").env("GIT_ATTR_NOSYSTEM", "1");
     for v in ["GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SSH", "GIT_SSH_COMMAND", "GIT_CEILING_DIRECTORIES", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "PENNIB_WEB_TOKEN"] {
         cmd.env_remove(v);

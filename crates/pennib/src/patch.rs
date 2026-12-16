@@ -128,14 +128,16 @@ pub fn git_bytes_limited(repo: &Path, args: &[&str], stdin: Option<&[u8]>, timeo
 /// `hermetic` ignores system/global git config (used outside any repo, e.g. file compare).
 pub fn git_exec(repo: &Path, args: &[&str], stdin: Option<&[u8]>, timeout: Duration, max_out: usize, hermetic: bool) -> Result<(Option<i32>, Vec<u8>, Vec<u8>), String> {
     use std::io::Read;
-    let mut cmd = Command::new(crate::sys::git_path());
+    // Repos inside WSL run the distro's own git (like VS Code's WSL mode); outside a repo (hermetic) Windows git is fine.
+    let (mut cmd, wsl) = if hermetic { (Command::new(crate::sys::git_path()), None) } else { pennib_web::gitbin::command(repo, &[("GIT_TERMINAL_PROMPT", "0")]) };
     cmd.arg("--no-pager").arg("--literal-pathspecs").arg("--no-optional-locks")
-        .args(["-c", "core.quotepath=off", "-c", "core.fsmonitor=false"]).arg("-C").arg(repo);
+        .args(["-c", "core.quotepath=off", "-c", "core.fsmonitor=false"]);
+    if wsl.is_none() { cmd.arg("-C").arg(repo); } // inside WSL the folder is `--cd`
     if let Some((first, rest)) = args.split_first() {
         cmd.arg(first);
         if *first == "diff" { cmd.args(["--no-ext-diff", "--no-textconv"]); }
         if *first == "blame" { cmd.arg("--no-textconv"); }
-        cmd.args(rest);
+        cmd.args(rest.iter().map(|a| pennib_web::gitbin::arg_for(&wsl, a)));
     }
     cmd.env_remove("GIT_EXTERNAL_DIFF").env("GIT_TERMINAL_PROMPT", "0")
         .stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
