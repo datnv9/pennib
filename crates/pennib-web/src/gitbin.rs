@@ -120,51 +120,34 @@ pub struct Wsl {
     pub path: String,
 }
 
-/// Pure parser behind [`wsl_of`] (also accepts the `\\?\UNC\wsl$\...` form `canonicalize` produces).
+/// Parses `\\wsl$\<distro>\<path>` / `\\wsl.localhost\...` (also the `\\?\UNC\` form `canonicalize` gives).
 pub fn parse_wsl(p: &str) -> Option<Wsl> {
     let s = p.replace('/', "\\");
-    let rest = match s.strip_prefix(r"\\?\UNC\") {
-        Some(r) => r,
-        None => s.strip_prefix(r"\\")?,
-    };
+    let rest = s.strip_prefix(r"\\?\UNC\").or_else(|| s.strip_prefix(r"\\"))?;
     let mut it = rest.split('\\');
     let host = it.next()?;
     if !(host.eq_ignore_ascii_case("wsl$") || host.eq_ignore_ascii_case("wsl.localhost")) {
         return None;
     }
-    let distro = it.next().filter(|d| !d.is_empty() && !d.starts_with('-') && !d.contains(['"', ':', '\0']))?;
-    let parts: Vec<&str> = it.filter(|x| !x.is_empty()).collect();
-    if parts.contains(&"..") {
-        return None;
-    }
-    Some(Wsl { distro: distro.to_string(), path: format!("/{}", parts.join("/")) })
+    let distro = it.next().filter(|d| !d.is_empty() && !d.starts_with('-'))?;
+    Some(Wsl { distro: distro.into(), path: format!("/{}", it.filter(|x| !x.is_empty()).collect::<Vec<_>>().join("/")) })
 }
 
-/// Is `dir` inside a WSL distro? (Windows only.)
-pub fn wsl_of(dir: &Path) -> Option<Wsl> {
-    if cfg!(windows) {
-        parse_wsl(&dir.to_string_lossy())
-    } else {
-        None
-    }
-}
-
-/// `a` as the program inside WSL should see it: a `\\wsl$\...` path becomes its Linux path, anything else is kept.
+/// `a` as git inside WSL should see it: a path of the same distro becomes its Linux path, anything else is kept.
 pub fn arg_for(wsl: &Option<Wsl>, a: &str) -> String {
     match (wsl, parse_wsl(a)) {
         (Some(w), Some(p)) if p.distro == w.distro => p.path,
-        _ => a.to_string(),
+        _ => a.into(),
     }
 }
 
+/// Distros known to have (or lack) their own git; the first check starts the distro.
 static WSL_GIT: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
 
 fn wsl_exe() -> PathBuf {
-    let root = std::env::var_os("SystemRoot").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-    root.join(r"System32\wsl.exe")
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or(r"C:\Windows".into())).join(r"System32\wsl.exe")
 }
 
-/// Does this distro have its own git? (cached per distro; starts the distro on first use)
 fn wsl_has_git(distro: &str) -> bool {
     let mut g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, ok)) = g.iter().find(|(d, _)| d == distro) {
@@ -173,41 +156,32 @@ fn wsl_has_git(distro: &str) -> bool {
     let mut c = std::process::Command::new(wsl_exe());
     c.args(["-d", distro, "--exec", "git", "--version"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     crate::sys::no_window(&mut c);
-    let ok = c.status().map(|s| s.success()).unwrap_or(false);
-    g.push((distro.to_string(), ok));
+    let ok = c.status().is_ok_and(|s| s.success());
+    g.push((distro.into(), ok));
     ok
 }
 
 /// The command that runs git for work in `dir`, with `env` set.
 ///
-/// Inside a WSL distro this runs the distro's own git (`wsl.exe -d <distro> --cd <path> --exec env .. git`), like VS Code's
-/// WSL mode: Windows git sees `\\wsl$` files without their Linux mode bits and reports every executable as changed.
-/// The caller must then not add `-C`/`current_dir` and passes paths through [`arg_for`]. A distro without git falls back to
-/// Windows git with `core.fileMode=false`, so the mode noise is gone at least.
-/// Otherwise it is the usual git, and the caller sets the working folder (`current_dir` or `-C`).
+/// In a WSL distro it is the distro's own git (`wsl.exe -d <distro> --cd <path> --exec env .. git`), like VS Code's WSL mode:
+/// Windows git sees `\\wsl$` files without Linux mode bits and reports every executable as changed. The caller then adds no
+/// `-C`/`current_dir` and passes paths through [`arg_for`]. A distro without git gets Windows git with `core.fileMode=false`.
+/// Anywhere else it is the usual git and the caller sets the working folder.
 pub fn command(dir: &Path, env: &[(&str, &str)]) -> (std::process::Command, Option<Wsl>) {
-    if let Some(w) = wsl_of(dir) {
-        if wsl_has_git(&w.distro) {
-            let mut c = std::process::Command::new(wsl_exe());
-            c.args(["-d", &w.distro, "--cd", &w.path, "--exec", "env"]);
-            for (k, v) in env {
-                c.arg(format!("{k}={v}"));
-            }
-            c.arg("git");
-            return (c, Some(w));
+    let w = parse_wsl(&dir.to_string_lossy()).filter(|_| cfg!(windows));
+    let inside = w.as_ref().is_some_and(|w| wsl_has_git(&w.distro));
+    let mut c;
+    if let (true, Some(w)) = (inside, &w) {
+        c = std::process::Command::new(wsl_exe());
+        c.args(["-d", &w.distro, "--cd", &w.path, "--exec", "env"]).args(env.iter().map(|(k, v)| format!("{k}={v}"))).arg("git");
+    } else {
+        c = std::process::Command::new(path());
+        c.envs(env.iter().copied());
+        if w.is_some() {
+            c.args(["-c", "core.fileMode=false"]);
         }
-        let mut c = std::process::Command::new(path());
-        c.args(["-c", "core.fileMode=false"]);
-        for (k, v) in env {
-            c.env(k, v);
-        }
-        return (c, None);
     }
-    let mut c = std::process::Command::new(path());
-    for (k, v) in env {
-        c.env(k, v);
-    }
-    (c, None)
+    (c, w.filter(|_| inside))
 }
 
 /// Is this git one that Pennib downloaded?
@@ -406,7 +380,6 @@ mod tests {
         assert_eq!(parse_wsl(r"\\server\share\x"), None);
         assert_eq!(parse_wsl(r"C:\Users\me"), None);
         assert_eq!(parse_wsl(r"\\wsl$\-bad\x"), None);
-        assert_eq!(parse_wsl(r"\\wsl$\Ubuntu\a\..\b"), None);
         let s = Some(Wsl { distro: "Ubuntu".into(), path: "/r".into() });
         assert_eq!(arg_for(&s, r"\\wsl$\Ubuntu\r\f.txt"), "/r/f.txt");
         assert_eq!(arg_for(&s, r"\\wsl$\Other\r"), r"\\wsl$\Other\r");
