@@ -18,6 +18,7 @@ pub mod merge3;
 mod sec;
 mod server;
 pub mod sys;
+pub mod update;
 mod synhl;
 mod ui;
 

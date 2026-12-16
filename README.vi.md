@@ -4,7 +4,7 @@ Trình soạn thảo native, nhỏ và nhanh cho Windows, làm đúng một vi�
 
 Bản tiếng Anh: [README.md](README.md). Chi tiết (tiếng Anh): [docs/install.md](docs/install.md), [docs/architecture.md](docs/architecture.md), [docs/web-remote.md](docs/web-remote.md).
 
-Phiên bản 0.1.1 (chưa phát hành chính thức). Windows 10/11, x64.
+Phiên bản 0.1.2 (chưa phát hành chính thức). Windows 10/11, x64.
 
 ## Vì sao có Pennib
 
@@ -126,6 +126,16 @@ cargo build --release --workspace
 ```
 
 Toolchain được ghim trong `rust-toolchain.toml`. Kết quả: `target\release\pennib.exe`.
+
+## Cập nhật
+
+Khi khởi động (tối đa 12 giờ một lần), Pennib hỏi GitHub Releases xem có bản mới không và hiện "Update X available" ở thanh trạng thái, lần đầu có hộp thoại. Update now tải gói đúng hệ điều hành, kiểm SHA-256 với tệp `.sha256` của bản phát hành, chạy thử bản mới, thay bản đang cài (tệp cũ giữ thành `.old` đến lần mở sau) rồi tự mở lại. Skip this version bỏ qua bản đó; Help > Check for updates kiểm ngay; Help > Check for updates automatically tắt việc kiểm khi mở (hoặc `update_check=0` trong settings.ini, hoặc biến môi trường `PENNIB_NO_UPDATE_CHECK=1`). Không gửi gì ngoài yêu cầu GitHub thông thường.
+
+- Windows: đổi tên exe đang chạy sang bên cạnh rồi chép bản mới vào (cả bản portable lẫn bản đã cài).
+- Linux: thay nguyên tử khi thư mục ghi được; nếu không, hiện liên kết bản phát hành thay vì báo lỗi.
+- macOS: thay cả `Pennib.app` (hoặc tệp nhị phân trần). Bản build vẫn chưa ký/notarize; tải bằng curl không gắn cờ quarantine.
+- Dòng lệnh: `pennib update` báo có bản mới không; `pennib update --yes` cài.
+- SHA-256 lấy từ cùng bản phát hành, nên chỉ chống tải hỏng, không chống bản phát hành bị chiếm.
 
 ## Linux / macOS
 

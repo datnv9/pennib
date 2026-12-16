@@ -4,7 +4,7 @@ A small, fast, native Windows editor for one job: opening a project quickly so a
 
 Vietnamese version: [README.vi.md](README.vi.md). More detail: [docs/install.md](docs/install.md), [docs/architecture.md](docs/architecture.md), [docs/web-remote.md](docs/web-remote.md).
 
-Version 0.1.1 (pre-release). Windows 10/11, x64.
+Version 0.1.2 (pre-release). Windows 10/11, x64.
 
 ## Why
 
@@ -126,6 +126,16 @@ cargo build --release --workspace
 ```
 
 The toolchain is pinned in `rust-toolchain.toml`. Output: `target\release\pennib.exe`.
+
+## Updates
+
+Pennib checks GitHub Releases for a newer version at start-up (at most every 12 hours) and shows "Update X available" in the status bar, with a dialog the first time. Update now downloads the package for your OS, checks its SHA-256 against the release's `.sha256` file, test-runs the new binary, replaces the installed copy (the old files are kept as `.old` until the next start) and restarts. Skip this version silences that version; Help > Check for updates checks on demand; Help > Check for updates automatically turns the start-up check off (also `update_check=0` in settings.ini or the environment variable `PENNIB_NO_UPDATE_CHECK=1`). Nothing is sent except the plain GitHub request.
+
+- Windows: the running exe is renamed aside and the new one copied in (portable copies and installed copies alike).
+- Linux: the binaries are replaced atomically when the folder is writable; otherwise Pennib shows the release link instead of failing.
+- macOS: `Pennib.app` is swapped as a whole (or the bare binary). The build stays unsigned / not notarized; curl downloads carry no quarantine flag.
+- CLI: `pennib update` reports; `pennib update --yes` installs.
+- The SHA-256 comes from the same release, so it guards against corrupt downloads, not against a compromised release.
 
 ## Linux / macOS
 

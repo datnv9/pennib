@@ -1,7 +1,7 @@
 [package]
 license = "MIT"
 name = "pennib-hl"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 
 # Syntax highlighting shared by the desktop editor (crates/pennib) and the web view (crates/pennib-web).

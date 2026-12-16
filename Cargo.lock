@@ -5166,81 +5166,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
-name = "pennib"
-version = "0.1.1"
-dependencies = [
- "alacritty_terminal",
- "async-channel",
- "chrono",
- "embed-resource",
- "gpui-kit",
- "gpui-pre-macos",
- "ignore",
- "memchr",
- "memmap2",
- "pennib-hl",
- "pennib-md",
- "pennib-sqlite",
- "pennib-web",
- "raw-window-handle",
- "rayon",
- "regex",
- "ropey 1.6.1",
- "serde_json",
- "webview2-com",
- "windows 0.62.2",
- "wry",
-]
-
-[[package]]
-name = "pennib-hl"
-version = "0.1.1"
-dependencies = [
- "arborium",
- "memchr",
-]
-
-[[package]]
-name = "pennib-md"
-version = "0.1.1"
-dependencies = [
- "pulldown-cmark",
- "serde_json",
- "toml 1.2.3+spec-1.1.0",
- "yaml-rust2",
-]
-
-[[package]]
-name = "pennib-shell"
-version = "0.1.1"
-dependencies = [
- "windows 0.62.2",
- "windows-core 0.62.2",
-]
-
-[[package]]
-name = "pennib-sqlite"
-version = "0.1.1"
-dependencies = [
- "rusqlite",
-]
-
-[[package]]
-name = "pennib-web"
-version = "0.1.1"
-dependencies = [
- "ignore",
- "memchr",
- "pennib-hl",
- "pennib-md",
- "pennib-sqlite",
- "regex",
- "rusqlite",
- "serde_json",
- "sha2 0.10.9",
-]
-
-[[package]]
 name = "no_std_io2"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6035,6 +5960,81 @@ checksum = "f8ed6a7761f76e3b9f92dfb0a60a6a6477c61024b775147ff0973a02653abaf2"
 dependencies = [
  "digest 0.10.7",
  "hmac",
+]
+
+[[package]]
+name = "pennib"
+version = "0.1.2"
+dependencies = [
+ "alacritty_terminal",
+ "async-channel",
+ "chrono",
+ "embed-resource",
+ "gpui-kit",
+ "gpui-pre-macos",
+ "ignore",
+ "memchr",
+ "memmap2",
+ "pennib-hl",
+ "pennib-md",
+ "pennib-sqlite",
+ "pennib-web",
+ "raw-window-handle",
+ "rayon",
+ "regex",
+ "ropey 1.6.1",
+ "serde_json",
+ "webview2-com",
+ "windows 0.62.2",
+ "wry",
+]
+
+[[package]]
+name = "pennib-hl"
+version = "0.1.2"
+dependencies = [
+ "arborium",
+ "memchr",
+]
+
+[[package]]
+name = "pennib-md"
+version = "0.1.2"
+dependencies = [
+ "pulldown-cmark",
+ "serde_json",
+ "toml 1.2.3+spec-1.1.0",
+ "yaml-rust2",
+]
+
+[[package]]
+name = "pennib-shell"
+version = "0.1.2"
+dependencies = [
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
+name = "pennib-sqlite"
+version = "0.1.2"
+dependencies = [
+ "rusqlite",
+]
+
+[[package]]
+name = "pennib-web"
+version = "0.1.2"
+dependencies = [
+ "ignore",
+ "memchr",
+ "pennib-hl",
+ "pennib-md",
+ "pennib-sqlite",
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]

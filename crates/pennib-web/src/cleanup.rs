@@ -209,6 +209,7 @@ fn stale_temp() -> Vec<PathBuf> {
 
 /// Run the whole clean-up. Returns (report lines, every step succeeded).
 pub fn remove_all() -> (Vec<String>, bool) {
+    crate::update::cleanup_leftovers();
     let mut out = vec![];
     let mut ok = true;
     let mut winget = false;

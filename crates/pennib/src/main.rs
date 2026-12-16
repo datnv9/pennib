@@ -28,6 +28,7 @@ mod search;
 mod sys;
 mod term;
 mod trust;
+mod updater;
 mod theme;
 mod treeops;
 #[cfg(windows)]
@@ -63,7 +64,7 @@ const ICON_PNG: &[u8] = include_bytes!("../../../assets/icon/app-44.png");
 #[derive(Clone, Copy, PartialEq)]
 enum Act {
     Sep, Off, OpenFile, OpenFolder, CloseTab, Save, SaveAll, Quit, Find, Replace, FindInFiles, Goto, QuickOpen,
-    CompareFiles, CompareActive, TermToggle, TermNew, TermSplit, BlameInline, BlameGutter, Col(u8), SplitRight, JoinPane, FocusNext, Theme(Option<bool>), GitChanges, GitRefresh, GitForget, Install, Remove, Purge, GetGit, About, Share, PathToggle, Assoc,
+    CompareFiles, CompareActive, TermToggle, TermNew, TermSplit, BlameInline, BlameGutter, Col(u8), SplitRight, JoinPane, FocusNext, Theme(Option<bool>), GitChanges, GitRefresh, GitForget, CheckUpdate, UpdateAuto, Install, Remove, Purge, GetGit, About, Share, PathToggle, Assoc,
 }
 
 #[derive(Clone)]
@@ -75,7 +76,9 @@ enum Dialog { Msg(String, String), Purge, /// Git is missing: download portable 
     Scripts(u64), /// 'Share over web' (see cli.rs).
     Share(cli::Share), /// Default-editor result: text, registered, some types picked for another app in Windows.
     Assoc(String, bool, bool), /// Confirm 'Replace all' in the folder search: matches, files, open tabs among them.
-    ReplaceAll(usize, usize, usize) }
+    ReplaceAll(usize, usize, usize), /// A newer release is available.
+    Update(pennib_web::update::Release), /// Update installed; restart to use it (version).
+    Restart(String) }
 
 /// What was given on the command line.
 #[derive(Clone)]
@@ -260,6 +263,11 @@ struct Pennib {
     tcw: f32,
     vp_w: f32,
     saved: sys::Settings,
+    /// A newer release GitHub reported (status-bar notice, Update dialog).
+    upd: Option<pennib_web::update::Release>,
+    update_check: bool,
+    update_skip: String,
+    update_last: u64,
     vp_h: f32,
     theme_touched: bool,
     /// Open title-bar menu (index into MENUS).
@@ -343,12 +351,12 @@ impl Pennib {
             find_open: false, side_search: false, find_active: false, confirm: None, quit_confirm: false, conflict: None, tab_seq: 0,
             side_changes: false, gv: Default::default(), git_root: None, git_trust: None, git_op_err: None, changes: vec![], sel_dir: Default::default(), deco: Default::default(), dots: Default::default(), ch_coll: 0, crows: vec![], changes_scroll: UniformListScrollHandle::new(), git_busy: false, git_again: false, git_err: None, git_offered: false, sel_change: None,
             terms: Vec::new(), term_act: 0, term_open: false, term_focus: false, term_h: 260.0, term_drag: false, term_sel: false, term_seq: 0, tcw: 7.8, vp_w: 0.0,
-            pref: saved.dark, saved: saved.clone(), vp_h: 0.0, theme_touched: false, menu: None, menu_b: (0..MENUS.len()).map(|_| Rc::new(Cell::new(Bounds::default()))).collect(), dialog: None,
+            pref: saved.dark, saved: saved.clone(), upd: None, update_check: saved.update_check, update_skip: saved.update_skip.clone(), update_last: saved.update_last, vp_h: 0.0, theme_touched: false, menu: None, menu_b: (0..MENUS.len()).map(|_| Rc::new(Cell::new(Bounds::default()))).collect(), dialog: None,
             icon: Arc::new(Image::from_bytes(ImageFormat::Png, ICON_PNG.to_vec())), last_title: String::new(), purged: false,
             blame_inline: saved.blame_inline, blame_gutter: saved.blame_gutter, diff_full: saved.diff_full, bcard: None, bhover: None, bpos: Point::default(), bseq: 0, bclose_seq: 0, bcard_hover: false, bmsgs: Default::default(),
             tmenu: None, tedit: None, compare_sel: None, tree_focus: false, lang_menu: None, lang_b: Rc::new(Cell::new(Bounds::default())), qs: None, tab_scroll: ScrollHandle::new(), tab_seen: Cell::new((0, 0)), ime_marked: 0,
         };
-        cx.on_app_quit(|this, _| { this.wv.shutdown(); this.term_kill_now(); this.save_settings(); async {} }).detach();
+        cx.on_app_quit(|this, _| { this.wv.shutdown(); this.term_kill_now(); this.save_settings(); let restart = updater::RESTART.load(std::sync::atomic::Ordering::SeqCst); async move { if restart { pennib_web::update::relaunch(); } } }).detach();
         std::thread::spawn(|| { webview::sweep_stale(&std::env::temp_dir()); });
         s.init_git();
         // Test hooks: `--goto=N` and `--script=cmd;cmd;...` (see run_cmd). A scripted run trusts its folder.
@@ -361,6 +369,11 @@ impl Pennib {
             script
         };
         s.refresh_git(cx);
+        #[cfg(feature = "testhooks")]
+        let scripted = !script.is_empty();
+        #[cfg(not(feature = "testhooks"))]
+        let scripted = false;
+        if !scripted { s.update_startup(cx); }
         if let Target::File(f) = target { s.open_file(clean(f.canonicalize().unwrap_or(f)), cx); }
         for f in extras { s.open_file(clean(f.canonicalize().unwrap_or(f)), cx); }
         #[cfg(feature = "testhooks")]
@@ -1312,7 +1325,7 @@ impl Pennib {
         if self.quit_confirm {
             match key {
                 "enter" => self.quit_save_all(cx),
-                "escape" => { self.quit_confirm = false; cx.notify(); }
+                "escape" => { self.quit_confirm = false; updater::RESTART.store(false, std::sync::atomic::Ordering::SeqCst); cx.notify(); }
                 _ => {}
             }
             return;
@@ -1609,6 +1622,9 @@ unavailable {:?}
             search_use_ignore: self.find.use_ignore,
             search_live: self.find.live,
             diff_full: self.diff_full,
+            update_check: self.update_check,
+            update_skip: self.update_skip.clone(),
+            update_last: self.update_last,
         };
         let old = sys::Settings { w: r(self.saved.w), h: r(self.saved.h), sidebar: r(self.saved.sidebar), ..self.saved.clone() };
         if cur != old { let _ = cur.save(); }
@@ -1821,12 +1837,13 @@ This can take a few seconds.")));
                 ("Column: Size", "", Act::Col(1), self.cols & 1 != 0), ("Column: Modified", "", Act::Col(2), self.cols & 2 != 0), ("Column: Created", "", Act::Col(4), self.cols & 4 != 0), ("Column: Type", "", Act::Col(8), self.cols & 8 != 0), ("", "", Act::Sep, false),
                 ("Split Editor Right", "Ctrl+\\", Act::SplitRight, false), ("Close Pane / Join", "", Act::JoinPane, self.panes.len() < 2), ("Focus Next Pane", "Ctrl+K Ctrl+→", Act::FocusNext, self.panes.len() < 2)],
             3 => vec![("Show Changes", "", Act::GitChanges, false), ("Refresh", "", Act::GitRefresh, false), ("", "", Act::Sep, false),
-                ("Forget trust for this folder", "", Act::GitForget, self.git_root.is_none()), ("", "", Act::Sep, false),
+                ("Forget trust for this folder", "", if self.git_root.is_none() { Act::Off } else { Act::GitForget }, false), ("", "", Act::Sep, false),
                 ("Toggle line blame (inline)", "", Act::BlameInline, self.blame_inline), ("Toggle blame gutter", "", Act::BlameGutter, self.blame_gutter)],
             4 => vec![(if self.term_open { "Hide Terminal" } else { "Show Terminal" }, "Ctrl+`", Act::TermToggle, false), ("New Terminal", "Ctrl+Shift+`", Act::TermNew, false), ("Split Terminal", "Ctrl+Shift+5", Act::TermSplit, !self.term_open || self.terms.is_empty())],
             _ => {
                 let win = cfg!(windows);
                 let mut v: Vec<(&'static str, &'static str, Act, bool)> = Vec::new();
+                v.push(("Check for Updates…", "", Act::CheckUpdate, false)); v.push(("Check for updates automatically", "", Act::UpdateAuto, self.update_check)); v.push(("", "", Act::Sep, false));
                 if win { v.push(("Install right-click menu", "", Act::Install, false)); v.push(("Remove right-click menu", "", Act::Remove, false)); }
                 if win { v.push((if cli::path_on_cached() { "Remove from PATH" } else { "Add to PATH" }, "", Act::PathToggle, cli::path_on_cached())); }
                 if !cfg!(target_os = "macos") { v.push(("Default Editor for Code Files…", "", Act::Assoc, assoc::registered())); }
@@ -1875,6 +1892,8 @@ This can take a few seconds.")));
             Act::Purge => self.dialog = Some(Dialog::Purge),
             Act::Assoc => self.assoc_job(false, cx),
             Act::GetGit => self.dialog = Some(Dialog::GetGit),
+            Act::CheckUpdate => self.update_check_job(true, cx),
+            Act::UpdateAuto => self.update_auto_toggle(cx),
             Act::GitForget => { if let Some(r) = self.git_root.clone() { let _ = trust::remove(&r); self.git_trust = Some(false); self.changes.clear(); cx.notify(); } }
             Act::Share => self.share_open(),
             Act::PathToggle => self.menu_job_titled("PATH".into(), "Updating the user PATH...", || { let r = if cli::path_on_cached() { sys::path_remove_exe() } else { sys::path_add_exe() }; cli::path_refresh(); match r { Ok(m) | Err(m) => m } }, cx),
@@ -2082,6 +2101,8 @@ This can take a few seconds.")));
             Dialog::Msg(t, b) => (t.clone(), b.clone(), 0),
             Dialog::Assoc(b, ..) => ("Default editor".to_string(), b.clone(), 8),
             Dialog::Busy(t, b) => (t.clone(), b.clone(), 3),
+            Dialog::Update(r) => (format!("{} {} is available", branding::APP_NAME, r.version), format!("You have {}.\nThe update is downloaded from github.com, checked with its SHA-256 and replaces this installation. Your settings and files are kept.{}", pennib_web::update::current(), if r.notes.is_empty() { String::new() } else { format!("\n\n{}", r.notes) }), 10),
+            Dialog::Restart(v) => (format!("Updated to {v}"), format!("Restart {} to use the new version.", branding::APP_NAME), 11),
             Dialog::Purge => (format!("Delete all {} data?", branding::APP_NAME), format!("This removes the right-click menu, the PATH entry, the file types, every {} setting and log, running web shares and the portable Git {} downloaded. Only the program file stays. It cannot be undone.", branding::APP_NAME, branding::APP_NAME), 1),
             Dialog::GetGit => ("Git is not installed".to_string(), format!("{} needs git for changes, diffs, blame and commits.\nDownload portable Git: official MinGit {} (about {} MB) from github.com, SHA-256 checked, unpacked to {}. Nothing is installed system-wide; \"Delete all data\" removes it.\nInstall with winget: Git for Windows for the whole computer (Windows asks for admin rights). Also used when the download fails.",
                 branding::APP_NAME, pennib_web::gitbin::MINGIT_VERSION, pennib_web::gitbin::download_mb(), pennib_web::gitbin::install_target().map(|p| p.display().to_string()).unwrap_or_else(|e| e)), 7),
@@ -2104,6 +2125,15 @@ This can take a few seconds.")));
             if reg { row = row.child(small_btn("dl-unassoc", "Undo", false, p).tooltip(crate::tip("Remove the file-type associations Pennib registered and restore the previous defaults")).px_3().on_click(cx.listener(|t, _, _, cx| { t.dialog = None; t.assoc_job(true, cx); cx.notify(); }))); }
             if blocked { row = row.child(small_btn("dl-settings", &format!("Open {}", fsys::SETTINGS), false, p).tooltip(crate::tip(format!("Open {} > Default apps to finish choosing Pennib", fsys::SETTINGS))).px_3().on_click(cx.listener(|t, _, _, cx| { if !assoc::open_settings() { t.dialog = Some(Dialog::Msg("Default editor".into(), format!("Could not open {}.", fsys::SETTINGS))); } cx.notify(); }))); }
             row = row.child(small_btn("dl-ok", "OK", true, p).tooltip(crate::tip("Close this message")).px_3().on_click(cx.listener(|t, _, _, cx| { t.dialog = None; cx.notify(); })));
+        } else if mode == 10 {
+            let rel = match &self.dialog { Some(Dialog::Update(r)) => Some(r.clone()), _ => None };
+            let (r1, r2) = (rel.clone(), rel);
+            row = row.child(small_btn("dl-skip", "Skip this version", false, p).tooltip(crate::tip("Do not offer this version again; a later release is still offered")).px_3().on_click(cx.listener(move |t, _, _, cx| { if let Some(r) = r1.clone() { t.update_skip_version(&r.version, cx); } })))
+                .child(small_btn("dl-cancel", "Later", false, p).tooltip(crate::tip("Close this; the notice stays in the status bar")).px_3().on_click(cx.listener(|t, _, _, cx| { t.dialog = None; cx.notify(); })))
+                .child(small_btn("dl-ok", "Update now", true, p).tooltip(crate::tip("Download it from github.com, check the SHA-256 and replace this installation; you restart afterwards")).px_3().on_click(cx.listener(move |t, _, _, cx| { if let Some(r) = r2.clone() { t.update_install_job(r, cx); } })));
+        } else if mode == 11 {
+            row = row.child(small_btn("dl-cancel", "Later", false, p).tooltip(crate::tip("Keep working in this version; the new one starts the next time you open Pennib")).px_3().on_click(cx.listener(|t, _, _, cx| { t.dialog = None; cx.notify(); })))
+                .child(small_btn("dl-ok", "Restart now", true, p).tooltip(crate::tip("Close Pennib (asks about unsaved changes) and open the new version")).px_3().on_click(cx.listener(|t, _, _, cx| { t.update_restart(cx); })));
         } else if mode == 7 {
             row = row.child(small_btn("dl-cancel", "Cancel", false, p).tooltip(crate::tip("Close this dialog and do nothing")).px_3().on_click(cx.listener(|t, _, _, cx| { t.dialog = None; cx.notify(); })))
                 .child(small_btn("dl-winget", "Install with winget", false, p).tooltip(crate::tip("Install Git for Windows for the whole computer with winget; Windows asks for admin rights")).px_3().on_click(cx.listener(|t, _, _, cx| { t.get_git(true, cx); cx.notify(); })))
@@ -2231,6 +2261,8 @@ fn menu_tip(label: &str) -> &'static str {
         "Delete all data…" => "Remove everything Pennib wrote (menu entries, PATH, settings, logs); asks to confirm",
         "About" => "Show the version, licences and install status",
         "Get Git…" => "Download or install Git; Pennib needs it for changes, diffs and blame",
+        "Check for Updates…" => "Ask github.com whether a newer Pennib release exists; you choose whether to install it",
+        "Check for updates automatically" => "Look for a newer release at startup (at most every 12 hours); only a request to github.com is made",
         "Forget trust for this folder" => "Stop remembering this repository as trusted: git turns off now; you are asked again next time you open it",
         _ => "",
     }
@@ -2469,7 +2501,7 @@ impl Render for Pennib {
                 .child(div().text_sm().text_color(p.fg).child(format!("Save changes to {n} file{} before closing?", if n == 1 { "" } else { "s" })))
                 .child(div().text_xs().text_color(p.fg_dim).child("Your changes will be lost if you do not save them."))
                 .child(h_flex().gap_2().justify_end()
-                    .child(small_btn("q-cancel", "Cancel", false, p).tooltip(crate::tip("Do not quit; go back to editing")).px_3().on_click(cx.listener(|this, _, _, cx| { this.quit_confirm = false; cx.notify(); })))
+                    .child(small_btn("q-cancel", "Cancel", false, p).tooltip(crate::tip("Do not quit; go back to editing")).px_3().on_click(cx.listener(|this, _, _, cx| { this.quit_confirm = false; updater::RESTART.store(false, std::sync::atomic::Ordering::SeqCst); cx.notify(); })))
                     .child(small_btn("q-discard", "Don't save", false, p).tooltip(crate::tip("Quit now and lose all unsaved changes")).px_3().on_click(cx.listener(|this, _, _, cx| { this.quit_confirm = false; cx.quit(); })))
                     .child(small_btn("q-save", "Save all", true, p).tooltip(crate::tip("Save every file with unsaved changes, then quit (Enter)")).px_3().on_click(cx.listener(|this, _, _, cx| this.quit_save_all(cx)))))));
         }
@@ -2492,6 +2524,13 @@ impl Render for Pennib {
         let status = panel(p.side).h(px(STATUS_H)).flex_none().px_2().border_t_1().border_color(p.border).flex().items_center().justify_between().text_xs().text_color(p.status_fg)
             .child(h_flex().gap_1().child(item("sb-left".into(), "Status: the open file or folder path, or the last message".into(), status_left)).when(ro, |d| d.child(item("sb-ro".into(), "Files over 64 MB open read-only to keep Pennib fast".into(), "Read-only (> 64 MB)".into()))).when(cli::share_running().is_some(), |d| d.child(item("sb-web".into(), "This folder is shared over the web; use File > Share over web to stop".into(), "Web: ON".into()))))
             .child(h_flex().gap_1()
+                .children(self.upd.clone().map(|r| {
+                    let v = r.version.clone();
+                    div().id("sb-update").px_2().h(px(20.)).flex().items_center().rounded(px(theme::CTRL)).cursor_pointer().text_color(p.accent).hover(|d| d.bg(p.hover))
+                        .tooltip(crate::tip(format!("Pennib {v} is available: click to see what it does and update")))
+                        .child(format!("Update {v} available"))
+                        .on_click(cx.listener(move |t, _, _, cx| { if let Some(r) = t.upd.clone() { t.dialog = Some(Dialog::Update(r)); cx.notify(); } }))
+                }))
                 .children(status_right.into_iter().enumerate().map(|(ix, s)| { let t = status_tip(&s); item(("sb-r", ix).into(), t.into(), s) }))
                 .children(lang_label.map(|l| {
                     let b = self.lang_b.clone();

@@ -72,6 +72,8 @@ pennib serve --stop [--port N]       stop one (or all) running servers gracefull
 pennib setup git [--winget]          get git when the machine has none: portable MinGit next to the exe (official
                                   zip, SHA-256 checked); falls back to winget (system-wide). --winget: winget only
 pennib setup git --status            which git is used
+pennib update [--yes]                check GitHub for a newer release; --yes downloads it, checks its SHA-256 and replaces this
+                                  install (restart afterwards)
 pennib uninstall [--yes]             stop the servers and delete every file Pennib created or downloaded (data, logs,
                                   portable git); only the exe is left
 serve options:
@@ -299,6 +301,7 @@ fn run(args: &[String]) -> Result<i32, CliErr> {
         "stop" => cmd_stop(&o),
         "preview" => cmd_preview(&o, args),
         "setup" => cmd_setup(&o),
+        "update" => cmd_update(&o),
         "uninstall" | "clean" => cmd_uninstall(&o),
         "changes" => {
             let mut o2 = o.clone();
@@ -339,6 +342,26 @@ pub fn ask(question: &str, default_yes: bool) -> Option<bool> {
 
 fn say(m: &str) {
     eprintln!("{m}");
+}
+
+fn cmd_update(o: &Opts) -> Result<i32, CliErr> {
+    if !o.pos.is_empty() {
+        return Err(CliErr::Usage("usage: pennib update [--yes]".into()));
+    }
+    out(&format!("pennib {}", crate::update::current()));
+    let Some(r) = crate::update::check().map_err(CliErr::Fail)? else {
+        out("up to date");
+        return Ok(0);
+    };
+    out(&format!("update available: {} ({})", r.version, r.page));
+    if !o.yes {
+        out("run `pennib update --yes` to download and install it");
+        return Ok(0);
+    }
+    let st = crate::update::download(&r, &say).map_err(CliErr::Fail)?;
+    crate::update::apply(&st).map_err(CliErr::Fail)?;
+    out(&format!("updated to {}; start pennib again to use it", r.version));
+    Ok(0)
 }
 
 fn cmd_setup(o: &Opts) -> Result<i32, CliErr> {

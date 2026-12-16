@@ -16,6 +16,7 @@ Usage
   pennib stop [--port N]                 stop servers (also: pennib serve --stop)
   pennib setup git [--winget]            get git if the machine has none: portable Git next to pennib.exe
                                       (official MinGit, SHA-256 checked; falls back to winget)
+  pennib update [--yes]                  check GitHub for a newer release; --yes downloads, checks and installs it
   pennib uninstall [--yes]               remove the right-click menu, the PATH entry, the file types and every file Pennib
                                       created or downloaded (data, logs, portable git); only pennib.exe stays
   pennib --version | help
@@ -74,7 +75,7 @@ fn help() -> String {
 
 /// Does this command line (program name first) ask for a console command instead of the GUI?
 pub fn is_cli_args(a: &[String]) -> bool {
-    matches!(a.get(1).map(String::as_str), Some("serve" | "preview" | "changes" | "status" | "stop" | "help" | "agents" | "web" | "setup" | "uninstall" | "clean" | "--help" | "-h" | "--version" | "-V"))
+    matches!(a.get(1).map(String::as_str), Some("serve" | "preview" | "changes" | "status" | "stop" | "help" | "agents" | "web" | "setup" | "update" | "uninstall" | "clean" | "--help" | "-h" | "--version" | "-V"))
 }
 
 /// Runs the command, returns the exit code. Output is written to the (possibly redirected) std handles and flushed.

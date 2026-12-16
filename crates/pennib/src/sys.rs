@@ -65,6 +65,12 @@ pub struct Settings {
     pub search_live: bool,
     /// Diff tabs show the whole file (true) or only the changes with expandable gaps.
     pub diff_full: bool,
+    /// Look for a newer release at startup (at most every 12 hours).
+    pub update_check: bool,
+    /// Release version the user chose "Skip this version" for.
+    pub update_skip: String,
+    /// Unix seconds of the last update check.
+    pub update_last: u64,
 }
 
 impl Default for Settings {
@@ -72,6 +78,7 @@ impl Default for Settings {
         Self {
             dark: None, w: 1200.0, h: 760.0, sidebar: 300.0, cols: 0, blame_inline: true, blame_gutter: false,
             search_include: String::new(), search_exclude: crate::search::DEFAULT_EXCLUDE.to_string(), search_use_ignore: true, search_live: true, diff_full: false,
+            update_check: true, update_skip: String::new(), update_last: 0,
         }
     }
 }
@@ -104,6 +111,9 @@ impl Settings {
                 "search_use_ignore" => s.search_use_ignore = v != "0",
                 "search_live" => s.search_live = v != "0",
                 "diff_full" => s.diff_full = v == "1",
+                "update_check" => s.update_check = v != "0",
+                "update_skip" => s.update_skip = clean_line(v),
+                "update_last" => s.update_last = v.parse().unwrap_or(0),
                 "columns" => s.cols = v.split(',').fold(0u8, |a, n| a | match n.trim() { "size" => 1, "modified" => 2, "created" => 4, "type" => 8, _ => 0 }),
                 _ => {}
             }
@@ -122,6 +132,7 @@ impl Settings {
         t += &format!("search_include={}\nsearch_exclude={}\nsearch_use_ignore={}\n", clean_line(&self.search_include), clean_line(&self.search_exclude), self.search_use_ignore as u8);
         t += &format!("search_live={}\n", self.search_live as u8);
         t += &format!("diff_full={}\n", self.diff_full as u8);
+        t += &format!("update_check={}\nupdate_skip={}\nupdate_last={}\n", self.update_check as u8, clean_line(&self.update_skip), self.update_last);
         t
     }
 
