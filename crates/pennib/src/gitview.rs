@@ -189,8 +189,8 @@ impl GitView {
 
 /// Small square icon button (close, back) with a tooltip.
 fn icon_btn(id: impl Into<ElementId>, path: &'static str, tip: &'static str, p: Palette) -> Stateful<Div> {
-    div().id(id).flex_none().w(px(22.)).h(px(22.)).flex().items_center().justify_center()
-        .rounded(px(theme::CTRL)).cursor_pointer().hover(|d| d.bg(p.border)).tooltip(crate::tip(tip)).child(svg().path(path).size(px(13.)).text_color(p.fg_dim))
+    div().id(id).flex_none().w(px(26.)).h(px(26.)).flex().items_center().justify_center()
+        .rounded(px(theme::CTRL)).cursor_pointer().hover(|d| d.bg(p.border)).tooltip(crate::tip(tip)).child(svg().path(path).size(px(16.)).text_color(p.fg))
 }
 
 /// "origin/feat/x" -> ("origin", "feat/x").
@@ -516,17 +516,17 @@ impl Pennib {
                 .hover(|d| d.bg(p.hover))
                 .tooltip(crate::tip(if cur { "Branch shown below (checked out). Click to view another branch; viewing never checks anything out".to_string() } else { format!("Viewing {label}, not checked out. Click to view another branch") }))
                 .on_click(cx.listener(|this, _, _, cx| this.gv_toggle_picker(cx)))
-                .child(svg().path("pennib/git-branch.svg").size(px(14.)).flex_none().text_color(if cur { p.fg_dim } else { p.accent }))
+                .child(svg().path("pennib/git-branch.svg").size(px(16.)).flex_none().text_color(if cur { p.fg_dim } else { p.accent }))
                 .child(div().flex_1().min_w_0().truncate().child(label))
                 .when(!cur, |d| d.child(icon_btn("gv-back", "icons/close.svg", "Back to the checked-out branch", p)
                     .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.gv_pick(None, cx); }))))
-                .child(svg().path("icons/chevrons-up-down.svg").size(px(14.)).flex_none().text_color(p.fg_dim))
+                .child(svg().path("icons/chevrons-up-down.svg").size(px(16.)).flex_none().text_color(p.fg))
         };
         let hist = uniform_list("gview", gv.rows.len(), cx.processor(move |this: &mut Pennib, range: std::ops::Range<usize>, _w, cx| {
             range.filter_map(|ix| this.gv_row(ix, p, dark, cx)).collect::<Vec<_>>()
         })).size_full().track_scroll(&gv.scroll);
         let hist = div().relative().flex_1().min_h_0().child(hist).child(Scrollbar::vertical(&gv.scroll));
-        let head = |t: &'static str| h_flex().h(px(24.)).mx_1().pl_2().items_center().flex_none().text_xs().text_color(p.fg_dim).child(t);
+        let head = |t: &'static str| h_flex().h(px(24.)).mx_1().pl_2().items_center().flex_none().text_sm().text_color(p.fg_dim).child(t);
         let changes = if cur && !picker {
             let n = self.changes.len();
             // As tall as its rows (headers 26 px, files 24 px), at most half the sidebar, so History always shows below.
@@ -540,10 +540,10 @@ impl Pennib {
     fn gv_row(&self, ix: usize, p: Palette, dark: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let gv = &self.gv;
         let row = |id: &'static str| h_flex().id((id, ix)).w_full().h(px(ROW_H)).mx_1().pl_2().pr_2().gap_2().items_center().rounded(px(theme::CTRL)).text_sm().text_color(p.fg);
-        let head = |id: &'static str, t: String| h_flex().id((id, ix)).w_full().h(px(ROW_H)).mx_1().pl_2().pr_2().gap_1().items_center().text_xs().text_color(p.fg_dim).child(t);
+        let head = |id: &'static str, t: String| h_flex().id((id, ix)).w_full().h(px(ROW_H)).mx_1().pl_2().pr_2().gap_1().items_center().text_sm().text_color(p.fg_dim).child(t);
         let badge = |id: &'static str, n: usize| div().id((id, ix)).tooltip(crate::tip("Number of entries in this section")).min_w(px(18.)).h(px(16.)).px_1().flex().items_center().justify_center().rounded_full().bg(p.border).text_color(p.fg).child(n.to_string());
         Some(match *gv.rows.get(ix)? {
-            GRow::Msg(i) => div().w_full().h(px(ROW_H)).pl_3().flex().items_center().text_xs().text_color(p.fg_dim).child(gv.msgs.get(i)?.clone()).into_any_element(),
+            GRow::Msg(i) => div().w_full().h(px(ROW_H)).pl_3().flex().items_center().text_sm().text_color(p.fg_dim).child(gv.msgs.get(i)?.clone()).into_any_element(),
             GRow::PickHead(h) => {
                 let t = gv.pick_heads.get(h)?.clone();
                 let tip = if h == 0 && t == "LOCAL" { "Branches in this repository".to_string() } else { format!("Branches on the remote {} (a branch that also exists locally is under LOCAL)", t.to_lowercase()) };
@@ -560,13 +560,13 @@ impl Pennib {
                 let chip_bg = p.border;
                 row("gv-pb").cursor_pointer().when(on, |d| d.bg(p.selection)).when(!on, |d| d.hover(|d| d.bg(p.hover)))
                     .tooltip(crate::tip(format!("View {} (shows its history; does not check it out)", b.name)))
-                    .child(svg().path("pennib/git-branch.svg").size(px(13.)).flex_none().text_color(if checked { p.accent } else { p.fg_dim }))
+                    .child(svg().path("pennib/git-branch.svg").size(px(15.)).flex_none().text_color(if checked { p.accent } else { p.fg_dim }))
                     .child(div().flex_1().min_w_0().truncate().child(shown))
-                    .when(checked, |d| d.child(div().id(("gv-co", ix)).flex_none().px_1().rounded(px(3.)).text_xs().bg(p.accent.opacity(0.22)).text_color(p.fg)
+                    .when(checked, |d| d.child(div().id(("gv-co", ix)).flex_none().px_1().rounded(px(3.)).text_sm().bg(p.accent.opacity(0.22)).text_color(p.fg)
                         .tooltip(crate::tip("The branch checked out in this folder (HEAD)")).child("checked out")))
                     .children(twins.into_iter().enumerate().map(|(k, (rname, rfull))| {
                         let tip = format!("View {rname}/{}, the copy on the remote {rname}", b.name);
-                        div().id(("gv-tw", ix * 8 + k)).flex_none().px_1().rounded(px(3.)).text_xs().border_1().border_color(chip_bg).text_color(p.fg_dim).hover(|d| d.bg(chip_bg).text_color(p.fg))
+                        div().id(("gv-tw", ix * 8 + k)).flex_none().px_1().rounded(px(3.)).text_sm().border_1().border_color(chip_bg).text_color(p.fg_dim).hover(|d| d.bg(chip_bg).text_color(p.fg))
                             .tooltip(crate::tip(tip)).child(rname)
                             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.gv_pick(Some(rfull.clone()), cx); }))
                     }))
@@ -593,7 +593,7 @@ impl Pennib {
                     .child(if has { crate::chev(open, p.fg_dim).into_any_element() } else { div().w(px(14.)).flex_none().into_any_element() })
                     .child(v_flex().flex_1().min_w_0()
                         .child(div().truncate().child(grp.title.clone()))
-                        .child(div().text_xs().text_color(p.fg_dim).child(if grp.files.is_empty() && grp.commits.unwrap_or(0) == 0 { "No differences".to_string() } else { format!("{what}{} file{}", grp.files.len(), if grp.files.len() == 1 { "" } else { "s" }) })))
+                        .child(div().text_sm().text_color(p.fg_dim).child(if grp.files.is_empty() && grp.commits.unwrap_or(0) == 0 { "No differences".to_string() } else { format!("{what}{} file{}", grp.files.len(), if grp.files.len() == 1 { "" } else { "s" }) })))
                     .when(has, |d| d.on_click(cx.listener(move |this, _, _, cx| this.gv_toggle_group(g, cx)))).into_any_element()
             }
             GRow::HistHead => head("gv-hh", "HISTORY".into()).tooltip(crate::tip("Commits reachable from the shown branch, newest first")).child(div().flex_1()).child(badge("gv-hn", gv.commits.len())).into_any_element(),
@@ -617,7 +617,7 @@ impl Pennib {
                     .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| { this.open_commit_menu(ev.position, i, cx); cx.stop_propagation(); }))
                     .child(crate::chev(on, p.fg_dim))
                     .child(v_flex().flex_1().min_w_0().child(div().truncate().child(sub))
-                        .child(h_flex().gap_2().text_xs().text_color(p.fg_dim).overflow_hidden()
+                        .child(h_flex().gap_2().text_sm().text_color(p.fg_dim).overflow_hidden()
                             .child(div().flex_none().font_family(theme::mono_font()).text_color(p.accent).child(short))
                             .child(div().min_w_0().truncate().child(c.author.clone()))
                             .child(div().flex_none().child(age))
@@ -626,7 +626,7 @@ impl Pennib {
             }
             GRow::More => {
                 let busy = gv.log_busy;
-                row("gv-more").justify_center().text_xs().text_color(p.accent).when(!busy, |d| d.cursor_pointer().hover(|d| d.bg(p.hover)))
+                row("gv-more").justify_center().text_sm().text_color(p.accent).when(!busy, |d| d.cursor_pointer().hover(|d| d.bg(p.hover)))
                     .tooltip(crate::tip("Load the next 100 commits"))
                     .child(if busy { "Loading…" } else { "Load more" })
                     .when(!busy, |d| d.on_click(cx.listener(|this, _, _, cx| this.gv_load_log(cx)))).into_any_element()
@@ -642,8 +642,8 @@ impl Pennib {
             .tooltip(crate::tip(format!("{path} ({}) - {tip}", crate::git_code_tip(code, false))))
             .child(crate::icon_img(fileicons::file_id(&file)))
             .child(div().flex_none().max_w(px(160.)).truncate().text_color(col).when(code == 'D', |d| d.line_through()).child(file))
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(p.fg_dim).child(dir))
-            .child(div().w(px(16.)).flex_none().text_xs().text_center().text_color(col).child(code.to_string()))
+            .child(div().flex_1().min_w_0().truncate().text_sm().text_color(p.fg_dim).child(dir))
+            .child(div().w(px(16.)).flex_none().text_sm().text_center().text_color(col).child(code.to_string()))
             .on_click(on).into_any_element()
     }
 }

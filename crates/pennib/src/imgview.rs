@@ -219,7 +219,7 @@ impl Pennib {
             .child(btn("iz-in", "+").tooltip(crate::tip("Zoom in")).on_click(cx.listener(|this, _, _, cx| this.img_cmd("in", cx))))
             .child(btn("iz-100", "100%").tooltip(crate::tip("Show the image at its real pixel size (100%) and centre it")).on_click(cx.listener(|this, _, _, cx| this.img_cmd("100", cx))))
             .child(small_btn("iz-fit", "Fit", s.scale.is_none(), p).px_2().tooltip(crate::tip("Scale the image to fit the window")).on_click(cx.listener(|this, _, _, cx| this.img_cmd("fit", cx))))
-            .child(div().id("iz-label").tooltip(crate::tip("Current zoom level; Ctrl+mouse wheel zooms, dragging pans")).text_xs().text_color(p.fg_dim).child(format!("{:.0}%   Ctrl+wheel zoom, drag to pan", s.eff_scale() * 100.0)));
+            .child(div().id("iz-label").tooltip(crate::tip("Current zoom level; Ctrl+mouse wheel zooms, dragging pans")).text_sm().text_color(p.fg_dim).child(format!("{:.0}%   Ctrl+wheel zoom, drag to pan", s.eff_scale() * 100.0)));
         let (vw, vh) = s.view_size();
         let measured = vw > 1.0;
         let sc = s.eff_scale();

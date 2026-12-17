@@ -367,7 +367,7 @@ impl Pennib {
                     CRow::Head(kind, n) => {
                         let act = match kind { Kind::Staged => Some("Unstage all"), Kind::Unstaged | Kind::Untracked => Some("Stage all"), Kind::Conflict => None };
                         let open = coll & (1 << kind.order()) == 0;
-                        Some(h_flex().id(("ch-h", ix)).w_full().h(px(26.)).mx_1().pl_1().pr_2().gap_1().items_center().rounded(px(theme::CTRL)).text_xs().text_color(p.fg_dim).cursor_pointer()
+                        Some(h_flex().id(("ch-h", ix)).w_full().h(px(26.)).mx_1().pl_1().pr_2().gap_1().items_center().rounded(px(theme::CTRL)).text_sm().text_color(p.fg_dim).cursor_pointer()
                             .hover(|d| d.bg(p.hover))
                             .tooltip(crate::tip(if open { "Collapse this group of files" } else { "Expand this group of files" })).on_click(cx.listener(move |this, _, _, cx| { this.ch_coll ^= 1 << kind.order(); this.rebuild_crows(); cx.notify(); }))
                             .child(crate::chev(open, p.fg_dim))
@@ -387,15 +387,15 @@ impl Pennib {
                         let kind = c.kind;
                         let (p1, p2, p3, p4) = (c.path.clone(), c.path.clone(), c.path.clone(), c.path.clone());
                         let code = c.code;
-                        let abtn = move |id: &'static str, icon: &'static str| div().id((id, ix)).w(px(20.)).h(px(20.)).flex().flex_none().items_center().justify_center().rounded(px(4.)).cursor_pointer()
-                            .hover(|d| d.bg(p.border)).child(svg().path(icon).size(px(14.)).text_color(p.fg));
+                        let abtn = move |id: &'static str, icon: &'static str| div().id((id, ix)).w(px(24.)).h(px(24.)).flex().flex_none().items_center().justify_center().rounded(px(4.)).cursor_pointer()
+                            .hover(|d| d.bg(p.border)).child(svg().path(icon).size(px(16.)).text_color(p.fg));
                         Some(h_flex().id(("ch", ix)).group(g.clone()).w_full().h(px(24.)).mx_1().pl_2().pr_1().gap_2().items_center().rounded(px(theme::CTRL)).text_sm().text_color(p.fg).cursor_pointer()
                             .when(sel, |d| d.bg(p.selection)).when(!sel, |d| d.hover(|d| d.bg(p.hover)))
                             .tooltip(crate::tip(format!("{} ({}) - click to open its diff, right-click for more", c.path, kind.title()))).on_click(cx.listener(move |this, _, _, cx| this.open_diff(ci, cx)))
                             .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| { this.open_change_menu(ev.position, p4.clone(), kind, code, cx); cx.stop_propagation(); }))
                             .child(crate::icon_img(fileicons::file_id(&file)))
                             .child(div().flex_none().max_w(px(180.)).truncate().text_color(col).when(c.code == 'D', |d| d.line_through()).child(file))
-                            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(p.fg_dim).child(dir))
+                            .child(div().flex_1().min_w_0().truncate().text_sm().text_color(p.fg_dim).child(dir))
                             .child(h_flex().gap(px(2.)).flex_none().invisible().group_hover(g, |d| d.visible())
                                 .when(c.code != 'D', |d| d.child(abtn("ch-o", "icons/external-link.svg").tooltip(crate::tip("Open this file in an editor tab")).on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(r) = this.git_root.clone() { this.open_file(r.join(&p1), cx); }
@@ -407,13 +407,13 @@ impl Pennib {
                                 .child(abtn("ch-s", if kind == Kind::Staged { "icons/minus.svg" } else { "icons/plus.svg" }).tooltip(crate::tip(if kind == Kind::Staged { "Unstage this file (git reset)" } else { "Stage this file (git add)" })).on_click(cx.listener(move |this, _, _, cx| {
                                     this.file_op(&p3, kind, cx); cx.stop_propagation();
                                 }))))
-                            .child(div().id(("ch-c", ix)).tooltip(crate::tip(crate::git_code_tip(c.code, false))).w(px(16.)).flex_none().text_xs().text_center().text_color(col).child(c.code.to_string()))
+                            .child(div().id(("ch-c", ix)).tooltip(crate::tip(crate::git_code_tip(c.code, false))).w(px(16.)).flex_none().text_sm().text_center().text_color(col).child(c.code.to_string()))
                             .into_any_element())
                     }
                 }
             }).collect::<Vec<_>>()
         })).size_full().track_scroll(&self.changes_scroll);
-        let err = self.git_op_err.clone().map(|e| div().px_3().py_1().text_xs().text_color(p.warn).child(e));
+        let err = self.git_op_err.clone().map(|e| div().px_3().py_1().text_sm().text_color(p.warn).child(e));
         v_flex().size_full().children(err).child(div().relative().flex_1().min_h_0().child(list).child(Scrollbar::vertical(&self.changes_scroll)))
     }
 
@@ -428,14 +428,14 @@ impl Pennib {
         let Some(d) = self.tabs.get(i).and_then(|t| t.diff.as_ref()) else { return div() };
         if d.merge.is_some() { return self.merge_view(i, p, cx); }
         let btn = move |id: &'static str, label: &str, primary: bool| {
-            div().id(id).h(px(26.)).px_3().flex().flex_none().items_center().rounded(px(theme::CTRL)).text_xs().cursor_pointer().border_1()
+            div().id(id).h(px(28.)).px_3().flex().flex_none().items_center().rounded(px(theme::CTRL)).text_sm().font_weight(FontWeight::MEDIUM).cursor_pointer().border_1()
                 .border_color(if primary { p.accent } else { p.border })
                 .when(primary, |d| d.bg(p.accent).text_color(rgb(0xffffff)))
                 .when(!primary, |d| d.text_color(p.fg).hover(|d| d.bg(p.hover)))
                 .child(label.to_string())
         };
         let seg = move |id: &'static str, label: &str, on: bool| {
-            div().id(id).h(px(22.)).px_3().flex().items_center().rounded(px(theme::CTRL - 1.0)).text_xs().cursor_pointer()
+            div().id(id).h(px(22.)).px_3().flex().items_center().rounded(px(theme::CTRL - 1.0)).text_sm().cursor_pointer()
                 .text_color(if on { p.fg } else { p.fg_dim }).when(on, |d| d.bg(p.hover)).child(label.to_string())
         };
         let kind = d.kind;
@@ -458,7 +458,7 @@ impl Pennib {
                 bar = bar.child(btn("d-unstage", "Unstage selection", true).tooltip(crate::tip("Move only the selected lines back out of the staged changes")).on_click(cx.listener(move |this, _, _, cx| this.diff_sel_action(i, Action::Unstage, cx))));
             }
         }
-        bar = bar.child(div().id("d-msg").tooltip(crate::tip(d.msg.clone())).flex_1().min_w_0().truncate().text_xs().text_color(p.fg_dim).child(d.msg.clone()));
+        bar = bar.child(div().id("d-msg").tooltip(crate::tip(d.msg.clone())).flex_1().min_w_0().truncate().text_sm().text_color(p.fg_dim).child(d.msg.clone()));
         if matches!(kind, Kind::Unstaged | Kind::Untracked) {
             bar = bar.child(btn("d-stage-all", "Stage all", false).tooltip(crate::tip("Stage every change in this file (git add)")).on_click(cx.listener(move |this, _, _, cx| this.diff_file_op(i, FileOp::StageAll, cx))));
         }
@@ -491,7 +491,7 @@ impl Pennib {
             };
             crate::modal("diff-confirm", 400., p, |cd| cd
                     .child(div().text_sm().text_color(p.fg).child(title))
-                    .child(div().text_xs().text_color(p.fg_dim).child(sub))
+                    .child(div().text_sm().text_color(p.fg_dim).child(sub))
                     .child(h_flex().gap_2().justify_end()
                         .child(small_btn("dc-cancel", "Cancel", false, p).tooltip(crate::tip("Close this dialog and change nothing")).px_3().on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(d) = this.tab_ix(id).and_then(|i| this.tabs.get_mut(i)).and_then(|t| t.diff.as_mut()) { d.confirm = None; }

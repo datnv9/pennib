@@ -571,7 +571,7 @@ impl Pennib {
         }).collect();
         div().bg(p.panel).border_t_1().border_color(if focused { p.accent.opacity(0.6) } else { p.border }).overflow_hidden()
             .h(px(self.term_h)).flex_none().flex().flex_col()
-            .child(h_flex().h(px(HEAD)).flex_none().px_2().gap_1().items_center().text_xs().text_color(p.fg_dim)
+            .child(h_flex().h(px(HEAD)).flex_none().px_2().gap_1().items_center().text_sm().text_color(p.fg_dim)
                 .child(div().px_1().child("TERMINAL"))
                 .children(tabs.into_iter().enumerate().map(|(i, (g, first, name))| {
                     let on = Some(g) == cur_g;

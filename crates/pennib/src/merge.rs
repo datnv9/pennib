@@ -190,7 +190,7 @@ impl Pennib {
         let Some(d) = self.tabs.get(i).and_then(|t| t.diff.as_ref()) else { return div() };
         let Some(m) = d.merge.as_ref() else { return div() };
         let btn = move |id: &'static str, label: &str, primary: bool| {
-            div().id(id).h(px(26.)).px_3().flex().flex_none().items_center().rounded(px(RADIUS - 3.0)).text_xs().cursor_pointer().border_1()
+            div().id(id).h(px(28.)).px_3().flex().flex_none().items_center().rounded(px(RADIUS - 3.0)).text_sm().font_weight(FontWeight::MEDIUM).cursor_pointer().border_1()
                 .border_color(if primary { p.accent } else { p.border })
                 .when(primary, |d| d.bg(p.accent).text_color(rgb(0xffffff)))
                 .when(!primary, |d| d.text_color(p.fg).hover(|d| d.bg(p.hover)))
@@ -199,7 +199,7 @@ impl Pennib {
         let (total, un) = (m.total(), m.unresolved());
         let bar = h_flex().flex_none().flex_wrap().gap_2().p_2().items_center().border_b_1().border_color(p.border)
             .child(div().id("m-title").tooltip(crate::tip("File being merged, how many conflicts it has and how many still need a choice")).text_sm().text_color(p.fg).child(format!("{}  -  {} conflict{}, {} unresolved", d.path, total, if total == 1 { "" } else { "s" }, un)))
-            .child(div().id("m-msg").tooltip(crate::tip(d.msg.clone())).flex_1().min_w_0().truncate().text_xs().text_color(p.fg_dim).child(d.msg.clone()))
+            .child(div().id("m-msg").tooltip(crate::tip(d.msg.clone())).flex_1().min_w_0().truncate().text_sm().text_color(p.fg_dim).child(d.msg.clone()))
             .child(btn("m-next", "Next conflict", false).tooltip(crate::tip("Scroll to the next conflict")).on_click(cx.listener(move |this, _, _, cx| this.merge_next(i, cx))))
             .child(btn("m-allo", "All ours", false).tooltip(crate::tip("Resolve every conflict with our side (the current branch)")).on_click(cx.listener(move |this, _, _, cx| this.merge_choose(i, None, Choice::Ours, cx))))
             .child(btn("m-allt", "All theirs", false).tooltip(crate::tip("Resolve every conflict with their side (the incoming branch)")).on_click(cx.listener(move |this, _, _, cx| this.merge_choose(i, None, Choice::Theirs, cx))))
@@ -207,7 +207,7 @@ impl Pennib {
             .child(btn("m-save", "Save result + git add", true).tooltip(crate::tip("Write the Result column to the file and git add it; every conflict must be resolved first")).on_click(cx.listener(move |this, _, _, cx| this.merge_save(i, cx))));
         let ours_bg: Hsla = rgba(0x40c8ae33).into();
         let theirs_bg: Hsla = rgba(0x40a6ff33).into();
-        let head = |label: &str, tint: Option<Hsla>| div().id(SharedString::from(label.to_string())).tooltip(crate::tip(match label { "Ours (current)" => "Our side: the version from the branch you are on", "Result" => "The merged text that will be saved", _ => "Their side: the version being merged in" })).flex_1().min_w_0().h_full().px_3().flex().items_center().text_xs().text_color(p.fg_dim)
+        let head = |label: &str, tint: Option<Hsla>| div().id(SharedString::from(label.to_string())).tooltip(crate::tip(match label { "Ours (current)" => "Our side: the version from the branch you are on", "Result" => "The merged text that will be saved", _ => "Their side: the version being merged in" })).flex_1().min_w_0().h_full().px_3().flex().items_center().text_sm().text_color(p.fg_dim)
             .border_l_1().border_color(p.border).when_some(tint, |d, t| d.bg(t)).child(label.to_string());
         let cols = h_flex().flex_none().h(px(26.)).border_b_1().border_color(p.border)
             .child(head("Ours (current)", Some(ours_bg))).child(head("Result", None)).child(head("Theirs (incoming)", Some(theirs_bg)));
@@ -232,7 +232,7 @@ impl Pennib {
                                 .tooltip(crate::tip(match ch { Choice::Ours => "Resolve this conflict with our side", Choice::Theirs => "Resolve this conflict with their side", Choice::Both => "Keep both sides, ours first", Choice::Base => "Use the common ancestor version", Choice::Unresolved => "Undo the choice and mark this conflict unresolved" })).on_click(cx.listener(move |this, _, _, cx| this.merge_choose(i, Some(k), ch, cx)))
                         };
                         let state_col = if choice == Choice::Unresolved { p.warn } else { p.fg_dim };
-                        out.push(h_flex().id(("mh", ix)).w_full().h(px(ROW_H)).px_3().gap_2().items_center().text_xs().bg(p.hover)
+                        out.push(h_flex().id(("mh", ix)).w_full().h(px(ROW_H)).px_3().gap_2().items_center().text_sm().bg(p.hover)
                             .child(div().text_color(p.fg).child(format!("Conflict {}/{}", k + 1, total)))
                             .child(div().id(("mhs", ix)).tooltip(crate::tip("Whether this conflict has been given a resolution yet")).w(px(100.)).text_color(state_col).child(if choice == Choice::Unresolved { "Unresolved".to_string() } else { format!("Resolved: {}", choice.label()) }))
                             .child(mk("mb-o", "Ours", Choice::Ours)).child(mk("mb-t", "Theirs", Choice::Theirs)).child(mk("mb-b", "Both", Choice::Both))

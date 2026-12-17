@@ -1820,7 +1820,7 @@ This can take a few seconds.")));
         }
         modal("dialog", 520., p, |c| c
             .child(div().text_sm().text_color(p.fg).child(title))
-            .child(div().id("dialog-body").max_h(px((win_h - 34.0 - 48.0 - 130.0).max(60.0))).overflow_y_scroll().flex_none().flex().flex_col().gap_1().text_xs().text_color(p.fg_dim)
+            .child(div().id("dialog-body").max_h(px((win_h - 34.0 - 48.0 - 130.0).max(60.0))).overflow_y_scroll().flex_none().flex().flex_col().gap_1().text_sm().text_color(p.fg_dim)
                 .children(lines.into_iter().map(|l| div().child(l)).collect::<Vec<_>>()))
             .child(row))
     }
@@ -1926,7 +1926,7 @@ This can take a few seconds.")));
                 let on = open == i;
                 h_flex().id(("hm", i)).h(px(28.)).px_2().items_center().justify_between().rounded(px(theme::CTRL)).cursor_pointer()
                     .bg(if on { hover } else { hsla(0., 0., 0., 0.) }).hover(move |d| d.bg(hover))
-                    .child(*m).child(div().text_xs().text_color(p.fg_dim).child("›"))
+                    .child(*m).child(div().text_sm().text_color(p.fg_dim).child("›"))
                     .tooltip(crate::tip(match i { 0 => "File: open, save, compare, share over web, exit", 1 => "Edit: find, replace, go to line or file", 2 => "View: theme, tree columns, split panes", 3 => "Git: changes, refresh, blame", 4 => "Terminal: show or hide the built-in terminal", _ => "Help: right-click menu, PATH, default editor, about" }))
                     .on_click(cx.listener(move |t, _, _, cx| { t.menu = Some(i); cx.notify(); }))
                     .on_hover(cx.listener(move |t, h: &bool, _, cx| { if *h && t.menu != Some(i) { t.menu = Some(i); cx.notify(); } }))
@@ -1943,7 +1943,7 @@ This can take a few seconds.")));
                     .when(off, |d| d.text_color(p.fg_dim.opacity(0.6)))
                     .when(!off, |d| d.cursor_pointer().hover(|d| d.bg(p.hover)).active(|d| d.bg(p.border)).on_click(cx.listener(move |t, _, w, cx| t.do_act(act, w, cx))))
                     .child(h_flex().gap_2().child(div().w(px(12.)).child(if checked { "✓" } else { "" })).child(label))
-                    .child(div().text_xs().text_color(p.fg_dim).child(keys(hint)))
+                    .child(div().text_sm().text_color(p.fg_dim).child(keys(hint)))
                     .into_any_element()
             }));
         // two absolute siblings wrapped in a zero-size host so the caller still gets one Div
@@ -2047,7 +2047,7 @@ This can take a few seconds.")));
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| { this.tab_menu_open(i, ev.position, cx); cx.stop_propagation(); }))
                 .child(icon_img(fileicons::file_id(&name_of(&t.path))).w(px(14.)).h(px(14.)))
                 .child(div().flex_1().min_w_0().truncate().child(t.name.clone()))
-                .child(div().id(("x", i)).relative().w(px(18.)).h(px(18.)).flex_none().flex().items_center().justify_center().rounded(px(4.)).text_xs()
+                .child(div().id(("x", i)).relative().w(px(18.)).h(px(18.)).flex_none().flex().items_center().justify_center().rounded(px(4.)).text_sm()
                     .text_color(p.fg_dim)
                     .hover(|d| d.bg(p.border).text_color(p.fg))
                     .tooltip(crate::tip(if dirty { "Close tab (asks to save its unsaved changes)" } else { "Close tab (Ctrl+W)" }))
@@ -2079,7 +2079,7 @@ This can take a few seconds.")));
         let list_btn = div().id("tab-list-btn").occlude().w(px(26.)).h(px(26.)).mb(px(3.)).flex_none().flex().items_center().justify_center().rounded(px(theme::CTRL)).cursor_pointer()
             .when(self.qs.is_some(), |d| d.bg(hover)).hover(move |d| d.bg(hover)).active(|d| d.bg(p.border))
             .tooltip(|_, cx| cx.new(|_| Tip("Go to open tab or file (Ctrl+P)".into())).into())
-            .child(svg().path("icons/chevron-down.svg").w(px(14.)).h(px(14.)).text_color(p.fg))
+            .child(svg().path("icons/chevron-down.svg").w(px(16.)).h(px(16.)).text_color(p.fg))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.qs_toggle(cx); cx.stop_propagation(); }));
         TitleBar::new().child(
             h_flex().w(px(0.)).flex_basis(px(0.)).flex_grow(1.).flex_shrink(1.).min_w_0().h_full().overflow_hidden().gap_1().items_end().pl_1()
@@ -2151,7 +2151,7 @@ This can take a few seconds.")));
         Some(modal("dialog", 440., p, |c| c
             .child(div().text_sm().text_color(p.fg).child(title))
             // Body scrolls when taller than the window (card max = window - title bar - margins); title and buttons stay fixed.
-            .child(div().id("dialog-body").max_h(px((win_h - 34.0 - 48.0 - 130.0).max(60.0))).overflow_y_scroll().flex_none().text_xs().text_color(p.fg_dim)
+            .child(div().id("dialog-body").max_h(px((win_h - 34.0 - 48.0 - 130.0).max(60.0))).overflow_y_scroll().flex_none().text_sm().text_color(p.fg_dim)
                 .children(body.lines().map(|l| div().child(l.to_string())).collect::<Vec<_>>()))
             .child(row)))
     }
@@ -2182,9 +2182,9 @@ pub(crate) fn input_box(inp: &LineInput, active: bool, p: Palette, placeholder: 
 /// Icon `Image` for an icon id (decoded once per id, see fileicons.rs), 16 px.
 pub(crate) fn icon_img(id: u16) -> Img { img(fileicons::image(id)).w(px(16.)).h(px(16.)).flex_none() }
 
-/// Chevron (collapsed = right, expanded = down), 14 px.
+/// Chevron (collapsed = right, expanded = down), 16 px.
 pub(crate) fn chev(open: bool, c: Hsla) -> Svg {
-    svg().path(if open { "icons/chevron-down.svg" } else { "icons/chevron-right.svg" }).w(px(14.)).h(px(14.)).flex_none().text_color(c)
+    svg().path(if open { "icons/chevron-down.svg" } else { "icons/chevron-right.svg" }).w(px(16.)).h(px(16.)).flex_none().text_color(c)
 }
 
 const COLLAPSE_ALL_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-6M12 8V2M4 12H2M10 12H8M16 12h-2M22 12h-2m-7 7-3-3-3 3m6-14-3 3-3-3"/></svg>"#;
@@ -2289,24 +2289,25 @@ pub(crate) fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut Ap
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(if gpui_kit::component::Theme::global(cx).mode.is_dark() { ThemeMode::Dark } else { ThemeMode::Light });
-        div().m_2().px_2().py_1().rounded(px(theme::CTRL)).bg(p.panel).border_1().border_color(p.border).text_xs().text_color(p.fg).child(self.0.clone())
+        div().m_2().px_2().py_1().rounded(px(theme::CTRL)).bg(p.panel).border_1().border_color(p.border).text_sm().text_color(p.fg).child(self.0.clone())
     }
 }
 
 /// 20 px icon button used in the hover actions of folder-search rows.
 fn row_action(id: impl Into<ElementId>, icon: &'static str, p: Palette) -> Stateful<Div> {
-    div().id(id).w(px(20.)).h(px(20.)).flex().flex_none().items_center().justify_center().rounded(px(4.)).cursor_pointer()
-        .hover(|d| d.bg(p.border)).child(svg().path(icon).size(px(14.)).text_color(p.fg))
+    div().id(id).w(px(24.)).h(px(24.)).flex().flex_none().items_center().justify_center().rounded(px(4.)).cursor_pointer()
+        .hover(|d| d.bg(p.border)).child(svg().path(icon).size(px(16.)).text_color(p.fg))
 }
 
 fn small_btn(id: impl Into<ElementId>, label: &str, on: bool, p: Palette) -> Stateful<Div> {
-    div().id(id).h(px(24.)).min_w(px(24.)).px_1().flex().flex_none().items_center().justify_center().rounded(px(theme::CTRL)).text_xs().cursor_pointer()
-        .text_color(if on { p.fg } else { p.fg_dim })
+    // 28 px high like the input boxes beside it; 14 px medium text in the full foreground colour (12 px dim glyphs read as thin and faint)
+    div().id(id).h(px(28.)).min_w(px(28.)).px_1().flex().flex_none().items_center().justify_center().rounded(px(theme::CTRL)).text_size(px(13.)).font_weight(FontWeight::MEDIUM).cursor_pointer()
+        .text_color(p.fg)
         .border_1().border_color(if on { p.accent } else { gpui_kit::transparent_black() })
         .when(on, |d| d.bg(p.selection))
         .when(!on, |d| d.hover(|d| d.bg(p.hover)).active(|d| d.bg(p.border)))
         .when(on, |d| d.hover(|d| d.bg(p.selection.opacity(0.85))).active(|d| d.bg(p.selection.opacity(0.7))))
-        .child(label.to_string())
+        .child(if let Some(ic) = label.strip_prefix('@') { svg().path(SharedString::from(ic.to_string())).size(px(15.)).text_color(p.fg).into_any_element() } else { div().child(label.to_string()).into_any_element() })
 }
 
 impl Render for Pennib {
@@ -2421,8 +2422,8 @@ impl Render for Pennib {
                 .on_mouse_down(MouseButton::Left, cx.listener(|t, ev: &MouseDownEvent, _, cx| { t.menu = None; t.col_menu = if t.col_menu.is_some() { None } else { Some(ev.position) }; cx.stop_propagation(); cx.notify(); }))
                 .child(div().flex_1().pl(px(6.0 + 14.0 + 4.0)).text_xs().text_color(p.fg_dim).child("Name"))
                 .children(self.tree_cols().into_iter().map(|(b, l, wd)| { let c = cell(wd); if b == 1 { c.text_right().child(l) } else { c.child(l) } }));
-            let tbtn = |id: &'static str, icon: &'static str| div().id(id).w(px(22.)).h(px(22.)).flex().flex_none().items_center().justify_center().rounded(px(4.)).cursor_pointer()
-                .hover(|d| d.bg(p.hover)).active(|d| d.bg(p.border)).child(svg().path(icon).w(px(14.)).h(px(14.)).text_color(p.fg_dim));
+            let tbtn = |id: &'static str, icon: &'static str| div().id(id).w(px(26.)).h(px(26.)).flex().flex_none().items_center().justify_center().rounded(px(4.)).cursor_pointer()
+                .hover(|d| d.bg(p.hover)).active(|d| d.bg(p.border)).child(svg().path(icon).w(px(16.)).h(px(16.)).text_color(p.fg));
             let title = h_flex().h(px(26.)).mx_1().pl_2().pr_1().gap_1().items_center().flex_none()
                 .child(div().id("tree-title").flex_1().min_w_0().truncate().text_xs().text_color(p.fg_dim).tooltip(crate::tip(match &self.root { Some(r) => format!("Open folder: {}", r.display()), None => "No folder open".to_string() })).child(root_name.clone()))
                 .child(tbtn("tt-refresh", "icons/refresh-cw.svg").tooltip(crate::tip("Refresh the file tree from disk")).on_click(cx.listener(|t, _, _, cx| t.refresh_tree(cx))))
@@ -2480,7 +2481,7 @@ impl Render for Pennib {
         if let Some((id, name)) = confirm {
             modals.push(modal("confirm-modal", 380., p, |c| c
                 .child(div().text_sm().text_color(p.fg).child(format!("Save changes to {name} before closing?")))
-                .child(div().text_xs().text_color(p.fg_dim).child("Your changes will be lost if you do not save them."))
+                .child(div().text_sm().text_color(p.fg_dim).child("Your changes will be lost if you do not save them."))
                 .child(h_flex().gap_2().justify_end()
                     .child(small_btn("cf-cancel", "Cancel", false, p).tooltip(crate::tip("Keep the tab open and go back to editing")).px_3().on_click(cx.listener(|this, _, _, cx| { this.confirm = None; cx.notify(); })))
                     .child(small_btn("cf-discard", "Don't save", false, p).tooltip(crate::tip("Close the tab and throw away its unsaved changes")).px_3().on_click(cx.listener(move |this, _, _, cx| { if let Some(i) = this.tab_ix(id) { this.close_tab(i, cx); } this.confirm = None; cx.notify(); })))
@@ -2489,7 +2490,7 @@ impl Render for Pennib {
         if self.git_root.is_some() && self.git_trust.is_none() {
             modals.push(modal("trust-modal", 460., p, |c| c
                 .child(div().text_sm().text_color(p.fg).child("Trust this folder to run git?"))
-                .child(div().text_xs().text_color(p.fg_dim).child("This folder is a git repository. Its settings can make git run programs on your computer. Only trust folders from a source you know. \"Always trust\" remembers this repository (Git menu > Forget trust to undo)."))
+                .child(div().text_sm().text_color(p.fg_dim).child("This folder is a git repository. Its settings can make git run programs on your computer. Only trust folders from a source you know. \"Always trust\" remembers this repository (Git menu > Forget trust to undo)."))
                 .child(h_flex().gap_2().justify_end()
                     .child(small_btn("tr-no", "Not now", false, p).tooltip(crate::tip("Do not run git for this folder; changes, diffs and blame stay off until Pennib restarts")).px_3().on_click(cx.listener(|this, _, _, cx| { this.git_trust = Some(false); cx.notify(); })))
                     .child(small_btn("tr-once", "Trust this time", false, p).tooltip(crate::tip("Allow git in this folder until Pennib closes; asks again next time")).px_3().on_click(cx.listener(|this, _, _, cx| { this.git_trust = Some(true); this.refresh_git(cx); cx.notify(); })))
@@ -2500,7 +2501,7 @@ impl Render for Pennib {
             let n = self.tabs.iter().filter(|t| matches!(&t.buf, Buf::Edit(e) if e.dirty())).count();
             modals.push(modal("quit-modal", 400., p, |c| c
                 .child(div().text_sm().text_color(p.fg).child(format!("Save changes to {n} file{} before closing?", if n == 1 { "" } else { "s" })))
-                .child(div().text_xs().text_color(p.fg_dim).child("Your changes will be lost if you do not save them."))
+                .child(div().text_sm().text_color(p.fg_dim).child("Your changes will be lost if you do not save them."))
                 .child(h_flex().gap_2().justify_end()
                     .child(small_btn("q-cancel", "Cancel", false, p).tooltip(crate::tip("Do not quit; go back to editing")).px_3().on_click(cx.listener(|this, _, _, cx| { this.quit_confirm = false; updater::RESTART.store(false, std::sync::atomic::Ordering::SeqCst); cx.notify(); })))
                     .child(small_btn("q-discard", "Don't save", false, p).tooltip(crate::tip("Quit now and lose all unsaved changes")).px_3().on_click(cx.listener(|this, _, _, cx| { this.quit_confirm = false; cx.quit(); })))
@@ -2509,7 +2510,7 @@ impl Render for Pennib {
         if let Some((id, close, name)) = self.conflict.and_then(|(id, c)| self.tab_ix(id).map(|i| (id, c, self.tabs[i].name.clone()))) {
             modals.push(modal("conflict-modal", 420., p, |c| c
                 .child(div().text_sm().text_color(p.fg).child(format!("{name} was changed on disk by another program")))
-                .child(div().text_xs().text_color(p.fg_dim).child("Overwrite it with your version, or reload the file from disk and lose your edits?"))
+                .child(div().text_sm().text_color(p.fg_dim).child("Overwrite it with your version, or reload the file from disk and lose your edits?"))
                 .child(h_flex().gap_2().justify_end()
                     .child(small_btn("cx-cancel", "Cancel", false, p).tooltip(crate::tip("Do nothing; the file stays changed on disk and unsaved here")).px_3().on_click(cx.listener(|this, _, _, cx| { this.conflict = None; cx.notify(); })))
                     .child(small_btn("cx-reload", "Reload from disk", false, p).tooltip(crate::tip("Load the file from disk again and lose your unsaved edits")).px_3().on_click(cx.listener(move |this, _, _, cx| { this.conflict = None; if let Some(i) = this.tab_ix(id) { this.reload_tab(i, cx); if close { this.close_tab(i, cx); } } cx.notify(); })))
@@ -2522,7 +2523,7 @@ impl Render for Pennib {
 
         // ---- status bar ----
         let item = |id: ElementId, t: SharedString, s: String| div().id(id).px_2().h(px(20.)).flex().items_center().rounded(px(theme::CTRL)).when(!s.is_empty(), |d| d.tooltip(crate::tip(t.clone()))).child(s);
-        let status = panel(p.side).h(px(STATUS_H)).flex_none().px_2().border_t_1().border_color(p.border).flex().items_center().justify_between().text_xs().text_color(p.status_fg)
+        let status = panel(p.side).h(px(STATUS_H)).flex_none().px_2().border_t_1().border_color(p.border).flex().items_center().justify_between().text_size(px(13.)).text_color(p.status_fg)
             .child(h_flex().gap_1().child(item("sb-left".into(), "Status: the open file or folder path, or the last message".into(), status_left)).when(ro, |d| d.child(item("sb-ro".into(), "Files over 64 MB open read-only to keep Pennib fast".into(), "Read-only (> 64 MB)".into()))).when(cli::share_running().is_some(), |d| d.child(item("sb-web".into(), "This folder is shared over the web; use File > Share over web to stop".into(), "Web: ON".into()))))
             .child(h_flex().gap_1()
                 .children(self.upd.clone().map(|r| {
@@ -2630,16 +2631,16 @@ impl Pennib {
             else { format!("{} of {}{}", f.cur.map(|c| c + 1).unwrap_or(0), f.matches.len(), if f.capped { "+" } else { "" }) };
         let err = f.err.is_some() || (!f.q.text.is_empty() && f.matches.is_empty() && !f.busy);
         let row1 = h_flex().gap_1().items_center()
-            .child(small_btn("f-exp", if f.replace { "▾" } else { "▸" }, false, p).tooltip(crate::tip(if f.replace { "Hide the Replace row" } else { "Show the Replace row (Ctrl+H)" })).on_click(cx.listener(|this, _, _, cx| { this.find.replace = !this.find.replace; cx.notify(); })))
+            .child(small_btn("f-exp", if f.replace { "@icons/chevron-down.svg" } else { "@icons/chevron-right.svg" }, false, p).tooltip(crate::tip(if f.replace { "Hide the Replace row" } else { "Show the Replace row (Ctrl+H)" })).on_click(cx.listener(|this, _, _, cx| { this.find.replace = !this.find.replace; cx.notify(); })))
             .child(input_box(&f.q, self.find_active && f.focus == FF::Q, p, "Find").id("f-q").tooltip(crate::tip("Text to find in this file. Enter goes to the next match, Shift+Enter to the previous, Esc closes"))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.find_active = true; this.find.focus = FF::Q; cx.stop_propagation(); cx.notify(); })))
             .child(small_btn("f-case", "Aa", o.case, p).tooltip(crate::tip("Match case (Alt+C)")).on_click(cx.listener(|this, _, _, cx| { this.find.opts.case ^= true; this.opts_changed(cx); })))
             .child(small_btn("f-word", "ab", o.word, p).tooltip(crate::tip("Match whole words only (Alt+W)")).on_click(cx.listener(|this, _, _, cx| { this.find.opts.word ^= true; this.opts_changed(cx); })))
             .child(small_btn("f-re", ".*", o.regex, p).tooltip(crate::tip("Use a regular expression (Alt+R)")).on_click(cx.listener(|this, _, _, cx| { this.find.opts.regex ^= true; this.opts_changed(cx); })))
-            .child(div().w(px(92.)).flex_none().text_xs().text_color(if err { rgba(0xf48771ff).into() } else { p.fg_dim }).truncate().child(count))
-            .child(small_btn("f-prev", "↑", false, p).tooltip(crate::tip("Previous match (Shift+Enter, Shift+F3)")).on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))))
-            .child(small_btn("f-next", "↓", false, p).tooltip(crate::tip("Next match (Enter, F3)")).on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))))
-            .child(small_btn("f-x", "×", false, p).tooltip(crate::tip("Close the find bar (Esc)")).on_click(cx.listener(|this, _, _, cx| { this.find_open = false; this.find_active = false; cx.notify(); })));
+            .child(div().w(px(92.)).flex_none().text_sm().text_color(if err { rgba(0xf48771ff).into() } else { p.fg_dim }).truncate().child(count))
+            .child(small_btn("f-prev", "@icons/arrow-up.svg", false, p).tooltip(crate::tip("Previous match (Shift+Enter, Shift+F3)")).on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))))
+            .child(small_btn("f-next", "@icons/arrow-down.svg", false, p).tooltip(crate::tip("Next match (Enter, F3)")).on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))))
+            .child(small_btn("f-x", "@icons/close.svg", false, p).tooltip(crate::tip("Close the find bar (Esc)")).on_click(cx.listener(|this, _, _, cx| { this.find_open = false; this.find_active = false; cx.notify(); })));
         let row2 = f.replace.then(|| h_flex().gap_1().items_center().child(div().w(px(24.)).flex_none())
             .child(input_box(&f.r, self.find_active && f.focus == FF::R, p, "Replace").id("f-r").tooltip(crate::tip("Replacement text. Enter replaces the current match, Ctrl+Enter replaces all"))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.find_active = true; this.find.focus = FF::R; cx.stop_propagation(); cx.notify(); })))
@@ -2649,7 +2650,7 @@ impl Pennib {
         // occlude: else a click on a button also reaches the editor behind (it moves the caret, so Next never advances)
         div().absolute().top(px(8.)).right(px(18.)).occlude().w(px(540.)).p_2().rounded(px(RADIUS)).bg(p.panel).border_1().border_color(p.border)
             .flex().flex_col().gap_1().child(row1).children(row2)
-            .children(f.notice.clone().map(|n| div().pl(px(28.)).text_xs().text_color(p.fg_dim).child(n)))
+            .children(f.notice.clone().map(|n| div().pl(px(28.)).text_sm().text_color(p.fg_dim).child(n)))
     }
 
     fn folder_search_view(&self, p: Palette, cx: &mut Context<Self>) -> Div {
@@ -2675,12 +2676,12 @@ impl Pennib {
                             .on_click(cx.listener(move |this, _, _, cx| this.toggle_group(gi, cx)))
                             .child(chev(open, p.fg_dim))
                             .child(icon_img(fileicons::file_id(&fname)))
-                            .child(div().flex_none().max_w(px(160.)).text_xs().text_color(p.fg).truncate().child(fname))
-                            .child(div().flex_1().min_w_0().text_xs().text_color(p.fg_dim).truncate().child(dir))
+                            .child(div().flex_none().max_w(px(160.)).text_sm().text_color(p.fg).truncate().child(fname))
+                            .child(div().flex_1().min_w_0().text_sm().text_color(p.fg_dim).truncate().child(dir))
                             .when(replacing, |d| d.child(h_flex().gap(px(2.)).flex_none().invisible().group_hover(gname, |d| d.visible())
                                 .child(row_action(("fh-rep", gi), "icons/replace.svg", p).tooltip(crate::tip("Replace all matches in this file with the replacement text")).on_click(cx.listener(move |this, _, _, cx| { this.replace_hits(RScope::File(gi), cx); cx.stop_propagation(); })))
                                 .child(row_action(("fh-dis", gi), "icons/close.svg", p).tooltip(crate::tip("Dismiss this file: hide its matches from the list without changing anything; the next search brings them back")).on_click(cx.listener(move |this, _, _, cx| { this.dismiss_hits(RScope::File(gi), cx); cx.stop_propagation(); })))))
-                            .child(div().flex_none().px_1().rounded(px(8.)).bg(p.hover).text_xs().text_color(p.fg_dim).child(g.len.to_string())))
+                            .child(div().flex_none().px_1().rounded(px(8.)).bg(p.hover).text_sm().text_color(p.fg_dim).child(g.len.to_string())))
                     }
                     search::FRow::Hit(hi) => {
                         let h = this.find.hits.get(hi)?;
@@ -2702,8 +2703,8 @@ impl Pennib {
                         let hname = SharedString::from(format!("fhit{hi}"));
                         Some(h_flex().id(("hit", hi)).group(hname.clone()).w_full().h(px(24.)).pl(px(26.)).pr_2().gap_2().items_center().cursor_pointer().hover(|d| d.bg(p.hover)).tooltip(crate::tip(format!("{}:{} - click to open the match", h.rel, h.line + 1)))
                             .on_click(cx.listener(move |this, _, _, cx| this.open_hit(hi, cx)))
-                            .child(div().flex_none().min_w(px(28.)).text_xs().font_family(theme::mono_font()).text_color(p.fg_dim).child(format!("{}", h.line + 1)))
-                            .child(div().flex_1().min_w_0().text_xs().font_family(theme::mono_font()).text_color(p.fg).truncate().child(text))
+                            .child(div().flex_none().min_w(px(28.)).text_sm().font_family(theme::mono_font()).text_color(p.fg_dim).child(format!("{}", h.line + 1)))
+                            .child(div().flex_1().min_w_0().text_sm().font_family(theme::mono_font()).text_color(p.fg).truncate().child(text))
                             .when(replacing, |d| d.child(h_flex().gap(px(2.)).flex_none().invisible().group_hover(hname, |d| d.visible())
                                 .child(row_action(("hit-rep", hi), "icons/replace.svg", p).tooltip(crate::tip("Replace this match with the replacement text")).on_click(cx.listener(move |this, _, _, cx| { this.replace_hits(RScope::One(hi), cx); cx.stop_propagation(); })))
                                 .child(row_action(("hit-dis", hi), "icons/close.svg", p).tooltip(crate::tip("Dismiss this match: hide it from the list without changing anything; the next search brings it back")).on_click(cx.listener(move |this, _, _, cx| { this.dismiss_hits(RScope::One(hi), cx); cx.stop_propagation(); }))))))
@@ -2713,7 +2714,7 @@ impl Pennib {
         })).size_full().track_scroll(&self.hits_scroll);
         let verr = f.show_filters.then(|| self.filters().validate()).flatten();
         let filt = f.show_filters.then(|| {
-            let lbl = |t: &'static str| div().text_xs().text_color(p.fg_dim).child(t);
+            let lbl = |t: &'static str| div().text_sm().text_color(p.fg_dim).child(t);
             let inp = |id: &'static str, b: &LineInput, ff: FF, ph: &'static str, tp: &'static str| input_box(b, self.find_active && f.focus == ff, p, ph).flex_none().w_full().id(id).tooltip(crate::tip(tp))
                 .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { this.find_active = true; this.find.focus = ff; cx.stop_propagation(); cx.notify(); }));
             v_flex().gap_1()
@@ -2723,9 +2724,9 @@ impl Pennib {
                     .on_click(cx.listener(|this, _, _, cx| { this.find.use_ignore ^= true; this.save_settings(); this.folder_live_changed(cx); cx.notify(); }))
                     .child(div().w(px(14.)).h(px(14.)).flex_none().flex().items_center().justify_center().rounded(px(3.)).border_1()
                         .border_color(if f.use_ignore { p.accent } else { p.fg_dim }).bg(if f.use_ignore { p.accent } else { gpui_kit::transparent_black() })
-                        .text_color(rgb(0xffffff)).text_xs().child(if f.use_ignore { "✓" } else { "" }))
-                    .child(div().text_xs().text_color(p.fg).child("Use exclude settings and ignore files")))
-                .children(verr.clone().map(|e| div().text_xs().text_color(p.error).child(e)))
+                        .text_color(rgb(0xffffff)).text_sm().child(if f.use_ignore { "✓" } else { "" }))
+                    .child(div().text_sm().text_color(p.fg).child("Use exclude settings and ignore files")))
+                .children(verr.clone().map(|e| div().text_sm().text_color(p.error).child(e)))
         });
         v_flex().size_full().px_2().gap_2()
             .child(h_flex().gap_1().items_center()
@@ -2756,8 +2757,8 @@ impl Pennib {
                     .child(small_btn("fs-pc", "AB", o.preserve, p).tooltip(crate::tip("Preserve case: keep the capitalisation of each match when replacing (Alt+P)")).on_click(cx.listener(|this, _, _, cx| { this.find.opts.preserve ^= true; this.find.hit_opts.preserve = this.find.opts.preserve; cx.notify(); }))))
                 .child(h_flex().justify_end()
                     .children(self.hits_current().then(|| small_btn("fs-all", "Replace all", false, p).px_2().tooltip(crate::tip("Replace every match in the list; asks to confirm first")).on_click(cx.listener(|this, _, _, cx| this.ask_replace_all(cx))))))))
-            .child(div().text_xs().text_color(p.fg_dim).child(summary))
-            .children(f.rep_notice.clone().map(|n| div().text_xs().text_color(p.fg).child(n)))
+            .child(div().text_sm().text_color(p.fg_dim).child(summary))
+            .children(f.rep_notice.clone().map(|n| div().text_sm().text_color(p.fg).child(n)))
             .child(div().relative().flex_1().min_h_0().child(list).child(Scrollbar::vertical(&self.hits_scroll)))
     }
 }

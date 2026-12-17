@@ -123,7 +123,7 @@ pub fn dark() -> Palette {
     Palette {
         chrome: c(0x141414), side: c(0x181818), panel: c(0x181818), editor: c(0x1f1f1f), tab_bar: c(0x181818),
         tab_active: c(0x1f1f1f), tab_idle: c(0x181818), status: c(0x181818), status_fg: c(0xcccccc),
-        fg: c(0xcccccc), fg_dim: c(0x9d9d9d), border: rgba(0xffffff14).into(), accent: c(0x0078d4),
+        fg: c(0xcccccc), fg_dim: c(0xaeaeae), border: rgba(0xffffff14).into(), accent: c(0x0078d4),
         hover: c(0x2a2d2e), selection: c(0x264f78),
         keyword: c(0x569cd6), control: c(0xc586c0), string: c(0xce9178), number: c(0xb5cea8),
         comment: c(0x6a9955), function: c(0xdcdcaa), type_: c(0x4ec9b0), variable: c(0x9cdcfe), constant: c(0x4fc1ff),
@@ -135,7 +135,7 @@ pub fn light() -> Palette {
     Palette {
         chrome: c(0xe8e8e8), side: c(0xf8f8f8), panel: c(0xf8f8f8), editor: c(0xffffff), tab_bar: c(0xf8f8f8),
         tab_active: c(0xffffff), tab_idle: c(0xf8f8f8), status: c(0xf8f8f8), status_fg: c(0x3b3b3b),
-        fg: c(0x3b3b3b), fg_dim: c(0x6e7681), border: rgba(0x00000018).into(), accent: c(0x005fb8),
+        fg: c(0x3b3b3b), fg_dim: c(0x59616b), border: rgba(0x00000018).into(), accent: c(0x005fb8),
         hover: c(0xe8e8e8), selection: c(0xadd6ff),
         keyword: c(0x0000ff), control: c(0xaf00db), string: c(0xa31515), number: c(0x098658),
         comment: c(0x008000), function: c(0x795e26), type_: c(0x267f99), variable: c(0x001080), constant: c(0x0070c1),

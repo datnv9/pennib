@@ -185,7 +185,7 @@ fn inline_el(ins: &[Inline], id: &str, c: &Pc) -> AnyElement {
 }
 
 pub(crate) fn placeholder(msg: String, c: &Pc) -> AnyElement {
-    div().px_3().py_2().rounded(px(theme::CTRL)).border_1().border_color(c.p.border).bg(c.p.hover).text_xs().text_color(c.p.fg_dim).child(msg).into_any_element()
+    div().px_3().py_2().rounded(px(theme::CTRL)).border_1().border_color(c.p.border).bg(c.p.hover).text_sm().text_color(c.p.fg_dim).child(msg).into_any_element()
 }
 
 fn image_el(src: &str, alt: &str, c: &Pc) -> AnyElement {
@@ -210,8 +210,8 @@ pub(crate) fn code_el(lang: &Option<String>, text: &str, id: &str, c: &Pc) -> An
     let shown = all.len().min(MAX_LINES);
     let copy = text.to_string();
     let head = h_flex().w_full().px_3().py_1().items_center().justify_between().border_b_1().border_color(c.p.border)
-        .child(div().text_xs().text_color(c.p.fg_dim).child(lang.clone().unwrap_or_default()))
-        .child(div().id(eid(&format!("{id}c"))).px_2().rounded(px(theme::CTRL)).text_xs().text_color(c.p.fg_dim).cursor_pointer().hover(|d| d.bg(c.p.border))
+        .child(div().text_sm().text_color(c.p.fg_dim).child(lang.clone().unwrap_or_default()))
+        .child(div().id(eid(&format!("{id}c"))).px_2().rounded(px(theme::CTRL)).text_sm().text_color(c.p.fg_dim).cursor_pointer().hover(|d| d.bg(c.p.border))
             .tooltip(crate::tip("Copy this code block to the clipboard")).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))).child("Copy"));
     let mut lines: Vec<AnyElement> = all[..shown].iter().map(|l| div().whitespace_nowrap().min_h(px(18.)).child(if l.is_empty() { " ".to_string() } else { expand(l) }).into_any_element()).collect();
     if all.len() > shown { lines.push(div().text_color(c.p.fg_dim).child(format!("... {} more lines not shown", all.len() - shown)).into_any_element()); }
@@ -360,7 +360,7 @@ impl Pennib {
         let Some(t) = self.tabs.get(i) else { return div() };
         let m = t.x.pmode;
         let seg = move |id: &'static str, label: &str, on: bool| {
-            div().id(id).h(px(22.)).px_3().flex().items_center().rounded(px(theme::CTRL - 1.0)).text_xs().cursor_pointer()
+            div().id(id).h(px(22.)).px_3().flex().items_center().rounded(px(theme::CTRL - 1.0)).text_sm().cursor_pointer()
                 .text_color(if on { p.fg } else { p.fg_dim }).when(on, |d| d.bg(p.hover)).child(label.to_string())
         };
         let mut bar = h_flex().flex_none().gap_2().px_2().py(px(4.)).items_center().border_b_1().border_color(p.border)
@@ -382,7 +382,7 @@ impl Pennib {
                     .on_click(cx.listener(move |this, _, _, cx| this.wv_simplified_click(id, cx))));
             } else {
                 let why = self.wv.unavailable().unwrap_or_default();
-                bar = bar.child(div().text_xs().text_color(p.warn).child(format!("Simplified preview: {why}")));
+                bar = bar.child(div().text_sm().text_color(p.warn).child(format!("Simplified preview: {why}")));
             }
         }
         if kind == PKind::Html {
@@ -392,7 +392,7 @@ impl Pennib {
             })));
         }
         if m != PMode::Source && t.x.pv.doc.as_ref().is_some_and(|d| d.truncated) {
-            bar = bar.child(div().text_xs().text_color(p.warn).child("Preview truncated: only the first 5 MB is rendered"));
+            bar = bar.child(div().text_sm().text_color(p.warn).child("Preview truncated: only the first 5 MB is rendered"));
         }
         bar
     }

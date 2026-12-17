@@ -401,7 +401,7 @@ impl Pennib {
                 let tab = ti.and_then(|i| self.tabs.get(i));
                 let dirty = tab.is_some_and(|t| matches!(&t.buf, Buf::Edit(e) if e.dirty()));
                 pane = pane.child(div().h(px(2.)).w_full().flex_none().bg(if focused { p.accent } else { none }))
-                    .child(h_flex().h(px(24.)).w_full().flex_none().pl_2().pr_1().gap_1().items_center().border_b_1().border_color(p.border).text_xs()
+                    .child(h_flex().h(px(24.)).w_full().flex_none().pl_2().pr_1().gap_1().items_center().border_b_1().border_color(p.border).text_sm()
                         .text_color(if focused { p.fg } else { p.fg_dim })
                         .children(tab.map(|t| crate::icon_img(crate::fileicons::file_id(&name_of(&t.path))).w(px(13.)).h(px(13.))))
                         .child(div().id(("ptitle", gi)).tooltip(crate::tip(tab.map(|t| if t.path.as_os_str().is_empty() { t.name.to_string() } else { t.path.display().to_string() }).unwrap_or_else(|| "Empty pane".to_string()))).flex_1().min_w_0().truncate().child(tab.map(|t| t.name.clone()).unwrap_or_else(|| "(empty)".into())))
@@ -418,7 +418,7 @@ impl Pennib {
                     let total = ti.and_then(|i| self.tabs.get(i)).map(|t| t.buf.line_count()).unwrap_or(0);
                     pane = pane.child(div().absolute().top(px(14.)).right(px(24.)).occlude().w(px(280.)).p_3().rounded(px(RADIUS)).bg(p.panel).border_1().border_color(p.border)
                         .flex().flex_col().gap_2()
-                        .child(div().text_xs().text_color(p.fg_dim).child(format!("Go to line (1 - {total}). Enter go, Esc cancel")))
+                        .child(div().text_sm().text_color(p.fg_dim).child(format!("Go to line (1 - {total}). Enter go, Esc cancel")))
                         .child(div().id("goto-in").tooltip(crate::tip("Type a line number, Enter jumps to it, Esc cancels")).h(px(28.)).px_2().flex().items_center().rounded(px(theme::CTRL)).bg(p.editor).border_1().border_color(p.accent)
                             .font_family(theme::mono_font()).text_sm().child(format!("{buf}|"))));
                 }

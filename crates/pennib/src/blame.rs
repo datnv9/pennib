@@ -355,7 +355,7 @@ impl Pennib {
         let when = if c.uncommitted { "Not committed yet".to_string() } else { format!("{} ({})", abs_time(c.time), rel_time(now(), c.time)) };
         let msg = if c.uncommitted { "Uncommitted changes".to_string() } else { self.bmsgs.get(&c.hash).cloned().unwrap_or_else(|| c.summary.clone()) };
         let btn = move |id: &'static str, label: &str, primary: bool| {
-            div().id(id).h(px(26.)).px_3().flex().flex_none().items_center().rounded(px(theme::CTRL)).text_xs().cursor_pointer().border_1()
+            div().id(id).h(px(28.)).px_3().flex().flex_none().items_center().rounded(px(theme::CTRL)).text_sm().font_weight(FontWeight::MEDIUM).cursor_pointer().border_1()
                 .border_color(if primary { p.accent } else { p.border })
                 .when(primary, |d| d.bg(p.accent).text_color(rgb(0xffffff)))
                 .when(!primary, |d| d.text_color(p.fg).hover(|d| d.bg(p.hover)))

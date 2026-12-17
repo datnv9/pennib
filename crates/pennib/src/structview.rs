@@ -761,7 +761,7 @@ impl Pennib {
 
     fn sv_input(&self, id: &'static str, inp: &LineInput, ph: &str, focused: bool, w: f32, p: Palette, fid: u64, which: Focus, cx: &mut Context<Self>) -> Stateful<Div> {
         div().id(id).h(px(24.)).w(px(w)).flex_none().px_2().flex().items_center().overflow_hidden().whitespace_nowrap().rounded(px(theme::CTRL)).bg(p.editor)
-            .border_1().border_color(if focused { p.accent } else { p.border }).text_xs().text_color(p.fg).cursor_text().tooltip(crate::tip(match id { "sv-filter" => "Type to show only rows that contain this text in any column; Esc clears", "sv-search" => "Type to highlight keys and values containing this text; use the arrows to jump between matches", _ => "Text input" }))
+            .border_1().border_color(if focused { p.accent } else { p.border }).text_sm().text_color(p.fg).cursor_text().tooltip(crate::tip(match id { "sv-filter" => "Type to show only rows that contain this text in any column; Esc clears", "sv-search" => "Type to highlight keys and values containing this text; use the arrows to jump between matches", _ => "Text input" }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { this.find_active = false; this.tree_focus = false; if let Some(sv) = this.sv_mut(fid) { sv.focus = which; } cx.stop_propagation(); cx.notify(); }))
             .child(if inp.text.is_empty() && !focused { div().text_color(p.fg_dim).child(ph.to_string()).into_any_element() }
                    else { crate::input::text_row(inp, focused, p, 14., None).into_any_element() })
@@ -771,7 +771,7 @@ impl Pennib {
         let Some(t) = self.tabs.get(ti) else { return div() };
         let (id, m, sv) = (t.id, t.x.pmode, &t.x.sv);
         let k = kind(&t.path);
-        let seg = move |bid: &'static str, label: &str, on: bool| div().id(bid).h(px(22.)).px_3().flex().items_center().rounded(px(theme::CTRL - 1.0)).text_xs().cursor_pointer()
+        let seg = move |bid: &'static str, label: &str, on: bool| div().id(bid).h(px(22.)).px_3().flex().items_center().rounded(px(theme::CTRL - 1.0)).text_sm().cursor_pointer()
             .text_color(if on { p.fg } else { p.fg_dim }).when(on, |d| d.bg(p.hover)).child(label.to_string());
         let btn = move |bid: &'static str, label: &str, on: bool| small_btn(bid, label, on, p).px_2().border_1().border_color(p.border);
         let mut bar = h_flex().flex_none().flex_wrap().gap_2().px_2().py(px(4.)).items_center().border_b_1().border_color(p.border)
@@ -789,7 +789,7 @@ impl Pennib {
                     btn(bid, label, on).tooltip(crate::tip(match d { None => "Detect the delimiter automatically from the file".to_string(), Some(c) => format!("Split columns on the {} character", delim_name(c)) })).on_click(cx.listener(move |this, _, _, cx| { if let Some(s) = this.sv_mut(id) { s.delim = d; } this.sv_reparse(id, cx); }))
                 };
                 let hdr = ts.t.headers.is_some();
-                bar = bar.child(h_flex().gap_1().items_center().child(div().text_xs().text_color(p.fg_dim).child("Delimiter"))
+                bar = bar.child(h_flex().gap_1().items_center().child(div().text_sm().text_color(p.fg_dim).child("Delimiter"))
                     .child(dl("sv-d-auto", "Auto", None)).child(dl("sv-d-c", ",", Some(b','))).child(dl("sv-d-s", ";", Some(b';'))).child(dl("sv-d-t", "Tab", Some(b'\t'))).child(dl("sv-d-p", "|", Some(b'|'))))
                     .child(btn("sv-hdr", "First row is header", hdr).tooltip(crate::tip("Use the first row as column names instead of data; click to switch")).on_click(cx.listener(move |this, _, _, cx| this.sv_toggle_header(id, cx))))
                     .child(self.sv_input("sv-filter", &sv.filter, "Filter rows...", sv.focus == Focus::Filter, 190., p, id, Focus::Filter, cx));
@@ -803,7 +803,7 @@ impl Pennib {
                     .child(btn("sv-l3", "Level 3", false).tooltip(crate::tip("Expand the tree down to depth 3")).on_click(cx.listener(move |this, _, _, cx| this.sv_expand(id, Some(3), cx)))))
                     .child(h_flex().gap_1().items_center()
                         .child(self.sv_input("sv-search", &sv.search, "Search keys and values...", sv.focus == Focus::Search, 210., p, id, Focus::Search, cx))
-                        .child(div().id("sv-count").tooltip(crate::tip("Current match / total matches of the search")).min_w(px(44.)).text_xs().text_color(p.fg_dim).child(if sv.search.text.is_empty() { String::new() } else if n == 0 { "no match".into() } else { format!("{}/{}", sv.cur + 1, n) }))
+                        .child(div().id("sv-count").tooltip(crate::tip("Current match / total matches of the search")).min_w(px(44.)).text_sm().text_color(p.fg_dim).child(if sv.search.text.is_empty() { String::new() } else if n == 0 { "no match".into() } else { format!("{}/{}", sv.cur + 1, n) }))
                         .child(btn("sv-sprev", "\u{25B2}", false).tooltip(crate::tip("Jump to the previous search match")).on_click(cx.listener(move |this, _, _, cx| this.sv_step(id, false, cx))))
                         .child(btn("sv-snext", "\u{25BC}", false).tooltip(crate::tip("Jump to the next search match")).on_click(cx.listener(move |this, _, _, cx| this.sv_step(id, true, cx)))));
             }
@@ -839,7 +839,7 @@ impl Pennib {
                     let name = header_label(&ts.t, c);
                     let arrow = match ts.sort { Some((sc, asc)) if sc == c => if asc { " \u{25B2}" } else { " \u{25BC}" }, _ => "" };
                     let w = ts.widths[c];
-                    div().id(("svh", c)).relative().w(px(w)).h_full().flex_none().px_2().flex().items_center().text_xs().font_weight(FontWeight::BOLD)
+                    div().id(("svh", c)).relative().w(px(w)).h_full().flex_none().px_2().flex().items_center().text_sm().font_weight(FontWeight::BOLD)
                         .border_r_1().border_color(p.border).overflow_hidden().whitespace_nowrap().text_color(if ts.t.headers.is_some() { p.fg } else { p.fg_dim })
                         .cursor_pointer().hover(|d| d.bg(p.hover)).tooltip(crate::tip(format!("{name} - click to sort by this column; click again to reverse, once more to clear"))).on_click(cx.listener(move |this, _, _, cx| this.sv_sort(id, c, cx)))
                         .child(format!("{name}{arrow}"))
@@ -861,12 +861,12 @@ impl Pennib {
                 let r = *ts.order.get(pos)?;
                 let row = ts.t.rows.get(r as usize)?;
                 Some(h_flex().h(px(ROW_H)).w(px(total)).flex_none().when(pos % 2 == 1, |d| d.bg(p.hover.opacity(0.35)))
-                    .child(div().w(px(NUM_W)).h_full().flex_none().pr_2().flex().items_center().justify_end().text_xs().text_color(p.fg_dim).border_r_1().border_color(p.border.opacity(0.5)).child((r + 1).to_string()))
+                    .child(div().w(px(NUM_W)).h_full().flex_none().pr_2().flex().items_center().justify_end().text_sm().text_color(p.fg_dim).border_r_1().border_color(p.border.opacity(0.5)).child((r + 1).to_string()))
                     .child(div().w(px(x0)).flex_none())
                     .children((first..last).map(|c| {
                         let sel = ts.sel == Some((r, c));
                         let cell = row.get(c).map(|s| s.as_str()).unwrap_or("");
-                        div().id(("svc", (pos % 4096) * 16384 + c)).w(px(ts.widths[c])).h_full().flex_none().px_2().flex().items_center().text_xs().whitespace_nowrap().overflow_hidden()
+                        div().id(("svc", (pos % 4096) * 16384 + c)).w(px(ts.widths[c])).h_full().flex_none().px_2().flex().items_center().text_sm().whitespace_nowrap().overflow_hidden()
                             .border_r_1().border_color(p.border.opacity(0.5)).text_color(p.fg).when(sel, |d| d.bg(p.selection))
                             .when(cell.chars().count() > 20, |d| d.tooltip(crate::tip(cell.to_string()))).on_click(cx.listener(move |this, _, _, cx| this.sv_pick(id, r, c, cx)))
                             .child(cell_line(cell))
@@ -883,7 +883,7 @@ impl Pennib {
         let sel_note = ts.sel.map(|(r, c)| format!("   row {} col {}", r + 1, c + 1));
         v_flex().flex_1().min_w_0().min_h_0().bg(p.editor)
             .child(div().relative().flex_1().min_h_0().min_w_0().child(grid).child(Scrollbar::vertical(&ts.vs)))
-            .child(h_flex().flex_none().h(px(22.)).px_2().gap_3().items_center().border_t_1().border_color(p.border).text_xs().text_color(p.fg_dim)
+            .child(h_flex().flex_none().h(px(22.)).px_2().gap_3().items_center().border_t_1().border_color(p.border).text_sm().text_color(p.fg_dim)
                 .child(div().id("sv-status").tooltip(crate::tip("Number of rows and columns, the delimiter and how the header row is read")).child(status)).children(sel_note).children(note))
             .into_any_element()
     }
@@ -900,7 +900,7 @@ impl Pennib {
                 match row {
                     VRow::More(c, rem) => {
                         let depth = tr.a.nodes[c as usize].depth as usize + 1;
-                        Some(h_flex().id(("svm", ix)).h(px(TREE_H)).w_full().flex_none().pl(px(8. + depth as f32 * 16. + 16.)).items_center().text_xs().text_color(p.info).cursor_pointer().hover(|d| d.bg(p.hover))
+                        Some(h_flex().id(("svm", ix)).h(px(TREE_H)).w_full().flex_none().pl(px(8. + depth as f32 * 16. + 16.)).items_center().text_sm().text_color(p.info).cursor_pointer().hover(|d| d.bg(p.hover))
                             .tooltip(crate::tip("Show the remaining items of this array or object")).on_click(cx.listener(move |this, _, _, cx| this.sv_show_more(id, c, cx)))
                             .child(format!("Show {} more", sqlview::group(rem as u64))).into_any_element())
                     }
@@ -938,7 +938,7 @@ impl Pennib {
         let banner = a.error.as_ref().map(|e| {
             let (line, col) = (e.line, e.col);
             let text = if line > 0 { format!("Parse error at line {line}:{col}: {}", e.msg) } else { e.msg.clone() };
-            h_flex().flex_none().gap_2().px_3().py(px(5.)).items_center().bg(p.error.opacity(0.14)).border_b_1().border_color(p.error.opacity(0.5)).text_xs().text_color(p.error)
+            h_flex().flex_none().gap_2().px_3().py(px(5.)).items_center().bg(p.error.opacity(0.14)).border_b_1().border_color(p.error.opacity(0.5)).text_sm().text_color(p.error)
                 .child(div().id("sv-err").tooltip(crate::tip(text.clone())).flex_1().min_w_0().truncate().child(text))
                 .children((line > 0).then(|| small_btn("sv-goto", "Go to line", false, p).tooltip(crate::tip("Show the parse error position in the source text")).px_2().border_1().border_color(p.border).text_color(p.fg).on_click(cx.listener(move |this, _, _, cx| this.sv_goto_source(id, line, col, cx)))))
         });
@@ -947,7 +947,7 @@ impl Pennib {
         let note = a.truncated.then(|| div().text_color(p.warn).child("Truncated: a size, depth or node limit was reached"));
         let body: AnyElement = if a.nodes.len() <= 1 && a.error.is_some() { div().flex_1().into_any_element() } else { div().relative().flex_1().min_h_0().min_w_0().child(list).child(Scrollbar::vertical(&tr.vs)).into_any_element() };
         v_flex().flex_1().min_w_0().min_h_0().bg(p.editor).children(banner).child(body)
-            .child(h_flex().flex_none().h(px(22.)).px_2().gap_3().items_center().border_t_1().border_color(p.border).text_xs().text_color(p.fg_dim)
+            .child(h_flex().flex_none().h(px(22.)).px_2().gap_3().items_center().border_t_1().border_color(p.border).text_sm().text_color(p.fg_dim)
                 .child(div().id("sv-tstatus").tooltip(crate::tip("Document type and number of nodes in the tree")).child(status)).children(tr.sel.map(|s| div().id("sv-path").tooltip(crate::tip("Path of the selected node; right-click a row to copy it")).flex_1().min_w_0().truncate().child(format!("path: {}", if a.nodes[s as usize].path.is_empty() { "(root)" } else { &a.nodes[s as usize].path })))).children(note))
             .into_any_element()
     }
