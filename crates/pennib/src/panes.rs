@@ -416,7 +416,7 @@ impl Pennib {
                 if self.find_open { pane = pane.child(self.find_panel(p, cx)); }
                 if let Some(buf) = self.goto.clone() {
                     let total = ti.and_then(|i| self.tabs.get(i)).map(|t| t.buf.line_count()).unwrap_or(0);
-                    pane = pane.child(div().absolute().top(px(14.)).right(px(24.)).w(px(280.)).p_3().rounded(px(RADIUS)).bg(p.panel).border_1().border_color(p.border)
+                    pane = pane.child(div().absolute().top(px(14.)).right(px(24.)).occlude().w(px(280.)).p_3().rounded(px(RADIUS)).bg(p.panel).border_1().border_color(p.border)
                         .flex().flex_col().gap_2()
                         .child(div().text_xs().text_color(p.fg_dim).child(format!("Go to line (1 - {total}). Enter go, Esc cancel")))
                         .child(div().id("goto-in").tooltip(crate::tip("Type a line number, Enter jumps to it, Esc cancels")).h(px(28.)).px_2().flex().items_center().rounded(px(theme::CTRL)).bg(p.editor).border_1().border_color(p.accent)

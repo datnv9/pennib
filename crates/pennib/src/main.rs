@@ -1549,6 +1549,7 @@ impl Pennib {
                 let mut o = String::new();
                 { let q = &self.find.q; let (l, xs) = q.measured(); o += &format!("findq {:?} anchor {} cur {} sel {:?} left {l:.1} xs {:?}
 ", q.text, q.anchor(), q.cur(), q.selected(), xs.iter().map(|x| (x * 10.).round() / 10.).collect::<Vec<_>>()); }
+                o += &format!("findstate open {} active {} pfocus {} matches {} cur {:?} sel {:?}", self.find_open, self.find_active, self.panes.focus, self.find.matches.len(), self.find.cur, self.tab().map(|t| { let (x, y) = t.sel.range(); (x.line, x.col, y.line, y.col) })); o.push_str("; ");
                 o += &self.gv_dump();
                 o += &format!("fsearch live {} busy {} done {} hits {} groups {} rows {} collapsed {} replace {} rbusy {} rnotice {:?}\n", self.find.live, self.find.folder_busy, self.find.folder_done, self.find.hits.len(), self.find.groups.len(), self.find.frows.len(), self.find.collapsed.len(), self.find.replace, self.find.rep_busy, self.find.rep_notice);
                 for t in &self.tabs { o += &format!("tab {} | {} | {} | {:?} | dirty {}
@@ -2645,7 +2646,8 @@ impl Pennib {
             .child(small_btn("f-pc", "AB", o.preserve, p).tooltip(crate::tip("Preserve case: keep the capitalisation of each match when replacing (Alt+P)")).on_click(cx.listener(|this, _, _, cx| { this.find.opts.preserve ^= true; cx.notify(); })))
             .child(small_btn("f-rep", "Replace", false, p).tooltip(crate::tip("Replace the current match (Enter in the Replace box)")).px_2().on_click(cx.listener(|this, _, _, cx| this.replace_current(cx))))
             .child(small_btn("f-all", "All", false, p).tooltip(crate::tip("Replace all matches in this file (Ctrl+Enter in the Replace box)")).px_2().on_click(cx.listener(|this, _, _, cx| this.replace_all(cx)))));
-        div().absolute().top(px(8.)).right(px(18.)).w(px(540.)).p_2().rounded(px(RADIUS)).bg(p.panel).border_1().border_color(p.border)
+        // occlude: else a click on a button also reaches the editor behind (it moves the caret, so Next never advances)
+        div().absolute().top(px(8.)).right(px(18.)).occlude().w(px(540.)).p_2().rounded(px(RADIUS)).bg(p.panel).border_1().border_color(p.border)
             .flex().flex_col().gap_1().child(row1).children(row2)
             .children(f.notice.clone().map(|n| div().pl(px(28.)).text_xs().text_color(p.fg_dim).child(n)))
     }
