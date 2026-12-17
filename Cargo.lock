@@ -5964,7 +5964,7 @@ dependencies = [
 
 [[package]]
 name = "pennib"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "alacritty_terminal",
  "async-channel",
@@ -5991,7 +5991,7 @@ dependencies = [
 
 [[package]]
 name = "pennib-hl"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "arborium",
  "memchr",
@@ -5999,7 +5999,7 @@ dependencies = [
 
 [[package]]
 name = "pennib-md"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "pulldown-cmark",
  "serde_json",
@@ -6009,7 +6009,7 @@ dependencies = [
 
 [[package]]
 name = "pennib-shell"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "windows 0.62.2",
  "windows-core 0.62.2",
@@ -6017,14 +6017,14 @@ dependencies = [
 
 [[package]]
 name = "pennib-sqlite"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "rusqlite",
 ]
 
 [[package]]
 name = "pennib-web"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "ignore",
  "memchr",

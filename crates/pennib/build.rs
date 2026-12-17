@@ -13,7 +13,12 @@ fn main() {
 fn windows_only() {
     println!("cargo:rerun-if-changed=pennib.rc");
     println!("cargo:rerun-if-changed=../../assets/icon/app.ico");
-    embed_resource::compile("pennib.rc", embed_resource::NONE).manifest_required().unwrap();
+    let v = env::var("CARGO_PKG_VERSION").unwrap();
+    let n: Vec<&str> = v.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).collect();
+    let num = format!("PN_VER_NUM={},{},{},0", n.first().unwrap_or(&"0"), n.get(1).unwrap_or(&"0"), n.get(2).unwrap_or(&"0"));
+    let txt = format!("PN_VER_STR=\"{v}\"");
+    println!("cargo:rerun-if-env-changed=CARGO_PKG_VERSION");
+    embed_resource::compile("pennib.rc", [num.as_str(), txt.as_str()]).manifest_required().unwrap();
     build_shell_dll();
 }
 

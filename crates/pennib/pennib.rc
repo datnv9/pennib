@@ -1,8 +1,8 @@
 #include <winver.h>
 1 ICON "../../assets/icon/app.ico"
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION PN_VER_NUM
+PRODUCTVERSION PN_VER_NUM
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -14,8 +14,8 @@ BEGIN
       VALUE "FileDescription", "Pennib \x97 tiny code editor"
       VALUE "InternalName", "pennib"
       VALUE "OriginalFilename", "pennib.exe"
-      VALUE "FileVersion", "0.1.0"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "FileVersion", PN_VER_STR
+      VALUE "ProductVersion", PN_VER_STR
     END
   END
   BLOCK "VarFileInfo"
