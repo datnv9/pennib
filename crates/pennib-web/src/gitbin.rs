@@ -134,25 +134,35 @@ pub fn parse_wsl(p: &str) -> Option<Wsl> {
 }
 
 /// `a` as git inside WSL should see it: a path of the same distro (names compare ignoring case, as WSL does) becomes
-/// its Linux path, anything else is kept. A `NUL` value (`core.hooksPath=NUL`, the Windows null file) becomes
-/// `/dev/null`: Linux git would read `NUL` as a folder inside the work tree, i.e. a hooks folder the repo controls.
+/// its Linux path, anything else is kept.
 pub fn arg_for(wsl: &Option<Wsl>, a: &str) -> String {
-    let Some(w) = wsl else { return a.into() };
-    if let Some((k, "NUL")) = a.split_once('=') {
-        return format!("{k}=/dev/null");
-    }
-    match parse_wsl(a) {
-        Some(p) if p.distro.eq_ignore_ascii_case(&w.distro) => p.path,
+    match (wsl, parse_wsl(a)) {
+        (Some(w), Some(p)) if p.distro.eq_ignore_ascii_case(&w.distro) => p.path,
         _ => a.into(),
     }
 }
 
-/// [`arg_for`] over a whole argument list; the value after `-m` (a commit message) is text, not a path.
-pub fn args_for<'a>(wsl: &'a Option<Wsl>, args: impl IntoIterator<Item = &'a str> + 'a) -> impl Iterator<Item = String> + 'a {
-    let mut text = false;
-    args.into_iter().map(move |a| {
-        let r = if text { a.into() } else { arg_for(wsl, a) };
+/// The argument list for git inside WSL (`wsl` is `None`: unchanged). Only what is really a path is translated:
+/// not the value of `-m` (a commit message), and not pathspecs after `--` (names from the repo, which on ext4 may
+/// even contain backslashes) except for `diff --no-index`, whose operands are files on disk. A `NUL` value after
+/// `-c` (`core.hooksPath=NUL`, the Windows null file) becomes `/dev/null`: Linux git would read `NUL` as a folder
+/// inside the work tree, i.e. a hooks folder the repo controls.
+pub fn args_for<'a>(wsl: &'a Option<Wsl>, args: &'a [&'a str]) -> impl Iterator<Item = String> + 'a {
+    let no_index = args.contains(&"--no-index");
+    let (mut text, mut after, mut conf) = (false, false, false);
+    args.iter().map(move |&a| {
+        let r = if wsl.is_none() || text {
+            a.to_string()
+        } else if conf && a.ends_with("=NUL") {
+            format!("{}/dev/null", &a[..a.len() - 3])
+        } else if after && !no_index {
+            a.to_string()
+        } else {
+            arg_for(wsl, a)
+        };
         text = a == "-m";
+        conf = a == "-c";
+        after |= a == "--";
         r
     })
 }
@@ -180,23 +190,40 @@ fn wsl_exe() -> PathBuf {
     PathBuf::from(std::env::var_os("SystemRoot").unwrap_or(r"C:\Windows".into())).join(r"System32\wsl.exe")
 }
 
+fn wsl_cached(distro: &str) -> Option<bool> {
+    let g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
+    g.iter().find(|(d, ..)| d == distro).filter(|(_, ok, at)| *ok || at.elapsed() < std::time::Duration::from_secs(60)).map(|(_, ok, _)| *ok)
+}
+
+/// One probe at a time: concurrent requests wait for it and then read its answer instead of each starting the distro.
+static PROBE: Mutex<()> = Mutex::new(());
+
 fn wsl_has_git(distro: &str) -> bool {
-    {
-        let g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, ok, at)) = g.iter().find(|(d, ..)| d == distro) {
-            if *ok || at.elapsed() < std::time::Duration::from_secs(60) {
-                return *ok;
-            }
-        }
+    if let Some(ok) = wsl_cached(distro) {
+        return ok;
     }
-    // Probed without the lock and with a deadline (the first call starts the distro): a stuck WSL must not freeze every git call.
+    let _one = PROBE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(ok) = wsl_cached(distro) {
+        return ok;
+    }
+    // Deadline-bound and outside the cache lock (the first call starts the distro). `command -v` must name a git of the
+    // distro itself: the distro PATH ends with the Windows PATH (`/mnt/c/...`), where a Windows shim `git` may sit.
     let mut c = std::process::Command::new(wsl_exe());
-    c.args(["-d", distro, "--exec", "git", "--version"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    c.args(["-d", distro, "--exec", "sh", "-c", "command -v git"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
     crate::sys::no_window(&mut c);
     let ok = match c.spawn() {
         Ok(mut ch) => {
+            let out = ch.stdout.take();
+            let reader = std::thread::spawn(move || {
+                use std::io::Read;
+                let mut b = String::new();
+                if let Some(mut o) = out {
+                    let _ = o.by_ref().take(4096).read_to_string(&mut b);
+                }
+                b
+            });
             let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
-            loop {
+            let done = loop {
                 match ch.try_wait() {
                     Ok(Some(s)) => break s.success(),
                     Ok(None) if std::time::Instant::now() < end => std::thread::sleep(std::time::Duration::from_millis(50)),
@@ -206,7 +233,10 @@ fn wsl_has_git(distro: &str) -> bool {
                         break false;
                     }
                 }
-            }
+            };
+            let said = reader.join().unwrap_or_default();
+            let p = said.trim();
+            done && p.starts_with('/') && !p.starts_with("/mnt/")
         }
         Err(_) => false,
     };
@@ -445,12 +475,17 @@ mod tests {
     fn wsl_args_are_made_safe_and_mapped_back() {
         let s = Some(Wsl { distro: "Ubuntu".into(), path: "/r".into() });
         // the Windows null file would be a folder of the work tree (hooks the repo controls) for Linux git
-        assert_eq!(arg_for(&s, "core.hooksPath=NUL"), "core.hooksPath=/dev/null");
-        assert_eq!(arg_for(&None, "core.hooksPath=NUL"), "core.hooksPath=NUL");
+        let hp = ["-c", "core.hooksPath=NUL", "commit", "--", "x=NUL"];
+        assert_eq!(args_for(&s, &hp).collect::<Vec<_>>(), ["-c", "core.hooksPath=/dev/null", "commit", "--", "x=NUL"]);
+        assert_eq!(args_for(&None, &hp).collect::<Vec<_>>(), hp);
         assert_eq!(arg_for(&s, r"\\wsl$\UBUNTU\r\f.txt"), "/r/f.txt"); // distro names ignore case
         let a = ["commit", "-m", r"\\wsl$\Ubuntu\r\f", r"\\wsl$\Ubuntu\r\g"];
-        let v: Vec<String> = args_for(&s, a).collect();
-        assert_eq!(v, ["commit", "-m", r"\\wsl$\Ubuntu\r\f", "/r/g"]); // the message stays text
+        assert_eq!(args_for(&s, &a).collect::<Vec<_>>(), ["commit", "-m", r"\\wsl$\Ubuntu\r\f", "/r/g"]); // the message stays text
+        // pathspecs after `--` are repo file names (ext4 allows backslashes), only `diff --no-index` takes disk paths
+        let c = ["checkout", "--", r"\\wsl$\Ubuntu\r\f"];
+        assert_eq!(args_for(&s, &c).collect::<Vec<_>>(), c);
+        let d = ["diff", "--no-index", "--", "/dev/null", r"\\wsl$\Ubuntu\r\f"];
+        assert_eq!(args_for(&s, &d).collect::<Vec<_>>(), ["diff", "--no-index", "--", "/dev/null", "/r/f"]);
         if cfg!(windows) {
             let d = Path::new(r"\\wsl.localhost\Ubuntu\home\me\repo\sub");
             assert_eq!(from_git(d, "/home/me/repo"), r"\\wsl.localhost\Ubuntu\home\me\repo");

@@ -1118,14 +1118,16 @@ pub fn diff(st: &State, req: &Request) -> R {
                     if o2.code > 1 {
                         return Err(gitx::err_of(&o2));
                     }
-                    // The header names the file as git saw it: Windows spelling, or (git inside WSL, or Linux) `b/<absolute path>`.
-                    let mut text = String::from_utf8_lossy(&o2.stdout).replace(&fs.replace('\\', "/"), path);
+                    // The header names the file as git saw it: `b/<absolute path>` (git inside WSL, or Linux; matched first, the plain
+                    // replace below would eat its slash) or the Windows spelling.
+                    let mut text = String::from_utf8_lossy(&o2.stdout).into_owned();
                     let lin = crate::gitbin::arg_for(&crate::gitbin::parse_wsl(&root.path.to_string_lossy()), &fs);
                     if lin.starts_with('/') {
                         for side in ["a", "b"] {
                             text = text.replace(&format!("{side}{lin}"), &format!("{side}/{path}"));
                         }
                     }
+                    let text = text.replace(&fs.replace('\\', "/"), path);
                     return diff_for_edit(st, root, path, text.into_bytes(), o2.truncated, full, fell2);
                 }
             }

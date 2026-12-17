@@ -137,7 +137,7 @@ pub fn git_exec(repo: &Path, args: &[&str], stdin: Option<&[u8]>, timeout: Durat
         cmd.arg(first);
         if *first == "diff" { cmd.args(["--no-ext-diff", "--no-textconv"]); }
         if *first == "blame" { cmd.arg("--no-textconv"); }
-        cmd.args(pennib_web::gitbin::args_for(&wsl, rest.iter().copied()));
+        cmd.args(pennib_web::gitbin::args_for(&wsl, rest));
     }
     cmd.env_remove("GIT_EXTERNAL_DIFF").env("GIT_TERMINAL_PROMPT", "0")
         .stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
