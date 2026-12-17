@@ -112,6 +112,163 @@ pub fn refresh() {
     *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
+/// A place inside a WSL distro, as Windows sees it (`\\wsl$\Ubuntu\home\me\repo`, `\\wsl.localhost\...`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wsl {
+    pub distro: String,
+    /// The same place as Linux spells it (`/home/me/repo`).
+    pub path: String,
+}
+
+/// Parses `\\wsl$\<distro>\<path>` / `\\wsl.localhost\...` (also the `\\?\UNC\` form `canonicalize` gives).
+pub fn parse_wsl(p: &str) -> Option<Wsl> {
+    let s = p.replace('/', "\\");
+    let rest = s.strip_prefix(r"\\?\UNC\").or_else(|| s.strip_prefix(r"\\"))?;
+    let mut it = rest.split('\\');
+    let host = it.next()?;
+    if !(host.eq_ignore_ascii_case("wsl$") || host.eq_ignore_ascii_case("wsl.localhost")) {
+        return None;
+    }
+    let distro = it.next().filter(|d| !d.is_empty() && !d.starts_with('-'))?;
+    Some(Wsl { distro: distro.into(), path: format!("/{}", it.filter(|x| !x.is_empty()).collect::<Vec<_>>().join("/")) })
+}
+
+/// `a` as git inside WSL should see it: a path of the same distro (names compare ignoring case, as WSL does) becomes
+/// its Linux path, anything else is kept.
+pub fn arg_for(wsl: &Option<Wsl>, a: &str) -> String {
+    match (wsl, parse_wsl(a)) {
+        (Some(w), Some(p)) if p.distro.eq_ignore_ascii_case(&w.distro) => p.path,
+        _ => a.into(),
+    }
+}
+
+/// The argument list for git inside WSL (`wsl` is `None`: unchanged). Only what is really a path is translated:
+/// not the value of `-m` (a commit message), and not pathspecs after `--` (names from the repo, which on ext4 may
+/// even contain backslashes) except for `diff --no-index`, whose operands are files on disk. A `NUL` value after
+/// `-c` (`core.hooksPath=NUL`, the Windows null file) becomes `/dev/null`: Linux git would read `NUL` as a folder
+/// inside the work tree, i.e. a hooks folder the repo controls.
+pub fn args_for<'a>(wsl: &'a Option<Wsl>, args: &'a [&'a str]) -> impl Iterator<Item = String> + 'a {
+    let no_index = args.contains(&"--no-index");
+    let (mut text, mut after, mut conf) = (false, false, false);
+    args.iter().map(move |&a| {
+        let r = if wsl.is_none() || text {
+            a.to_string()
+        } else if conf && a.ends_with("=NUL") {
+            format!("{}/dev/null", &a[..a.len() - 3])
+        } else if after && !no_index {
+            a.to_string()
+        } else {
+            arg_for(wsl, a)
+        };
+        text = a == "-m";
+        conf = a == "-c";
+        after |= a == "--";
+        r
+    })
+}
+
+/// A path git printed (`rev-parse --show-toplevel`) for work in `dir`, as Windows spells it: inside WSL git answers
+/// `/home/me/repo`, which becomes `\\wsl.localhost\<distro>\home\me\repo` (the host spelled like `dir`'s).
+pub fn from_git(dir: &Path, out: &str) -> String {
+    let bs = '\\';
+    let d = dir.to_string_lossy().replace('/', &bs.to_string());
+    match (parse_wsl(&d), out.starts_with('/') && !out.starts_with("//")) {
+        (Some(w), true) if cfg!(windows) => {
+            let rest = d.strip_prefix(r"\\?\UNC\").or_else(|| d.strip_prefix(r"\\")).unwrap_or(&d);
+            let host = rest.split(bs).next().unwrap_or("wsl.localhost");
+            format!("{bs}{bs}{host}{bs}{}{}", w.distro, out.replace('/', &bs.to_string()))
+        }
+        _ => out.into(),
+    }
+}
+
+/// Distros probed for their own git: (distro, has git, when). A success is kept for the session; a failure or timeout
+/// only for a minute, so a distro that was still starting is tried again.
+static WSL_GIT: Mutex<Vec<(String, bool, std::time::Instant)>> = Mutex::new(Vec::new());
+
+fn wsl_exe() -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or(r"C:\Windows".into())).join(r"System32\wsl.exe")
+}
+
+fn wsl_cached(distro: &str) -> Option<bool> {
+    let g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
+    g.iter().find(|(d, ..)| d == distro).filter(|(_, ok, at)| *ok || at.elapsed() < std::time::Duration::from_secs(60)).map(|(_, ok, _)| *ok)
+}
+
+/// One probe at a time: concurrent requests wait for it and then read its answer instead of each starting the distro.
+static PROBE: Mutex<()> = Mutex::new(());
+
+fn wsl_has_git(distro: &str) -> bool {
+    if let Some(ok) = wsl_cached(distro) {
+        return ok;
+    }
+    let _one = PROBE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(ok) = wsl_cached(distro) {
+        return ok;
+    }
+    // Deadline-bound and outside the cache lock (the first call starts the distro). `command -v` must name a git of the
+    // distro itself: the distro PATH ends with the Windows PATH (`/mnt/c/...`), where a Windows shim `git` may sit.
+    let mut c = std::process::Command::new(wsl_exe());
+    c.args(["-d", distro, "--exec", "sh", "-c", "command -v git"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+    crate::sys::no_window(&mut c);
+    let ok = match c.spawn() {
+        Ok(mut ch) => {
+            let out = ch.stdout.take();
+            let reader = std::thread::spawn(move || {
+                use std::io::Read;
+                let mut b = String::new();
+                if let Some(mut o) = out {
+                    let _ = o.by_ref().take(4096).read_to_string(&mut b);
+                }
+                b
+            });
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let done = loop {
+                match ch.try_wait() {
+                    Ok(Some(s)) => break s.success(),
+                    Ok(None) if std::time::Instant::now() < end => std::thread::sleep(std::time::Duration::from_millis(50)),
+                    _ => {
+                        let _ = ch.kill();
+                        let _ = ch.wait();
+                        break false;
+                    }
+                }
+            };
+            let said = reader.join().unwrap_or_default();
+            let p = said.trim();
+            done && p.starts_with('/') && !p.starts_with("/mnt/")
+        }
+        Err(_) => false,
+    };
+    let mut g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
+    g.retain(|(d, ..)| d != distro);
+    g.push((distro.into(), ok, std::time::Instant::now()));
+    ok
+}
+
+/// The command that runs git for work in `dir`, with `env` set.
+///
+/// In a WSL distro it is the distro's own git (`wsl.exe -d <distro> --cd <path> --exec env .. git`), like VS Code's WSL mode:
+/// Windows git sees `\\wsl$` files without Linux mode bits and reports every executable as changed. The caller then adds no
+/// `-C`/`current_dir` and passes paths through [`arg_for`]. A distro without git gets Windows git with `core.fileMode=false`.
+/// Anywhere else it is the usual git and the caller sets the working folder.
+pub fn command(dir: &Path, env: &[(&str, &str)]) -> (std::process::Command, Option<Wsl>) {
+    let w = parse_wsl(&dir.to_string_lossy()).filter(|_| cfg!(windows));
+    let inside = w.as_ref().is_some_and(|w| wsl_has_git(&w.distro));
+    let mut c;
+    if let (true, Some(w)) = (inside, &w) {
+        c = std::process::Command::new(wsl_exe());
+        c.args(["-d", &w.distro, "--cd", &w.path, "--exec", "env"]).args(env.iter().map(|(k, v)| format!("{k}={v}"))).arg("git");
+    } else {
+        c = std::process::Command::new(path());
+        c.envs(env.iter().copied());
+        if w.is_some() {
+            c.args(["-c", "core.fileMode=false"]);
+        }
+    }
+    (c, w.filter(|_| inside))
+}
+
 /// Is this git one that Pennib downloaded?
 pub fn is_private(p: &Path) -> bool {
     private_dirs().iter().any(|d| p.starts_with(d))
@@ -297,6 +454,47 @@ pub fn install(data_dir: &Path, winget_first: bool, say: &dyn Fn(&str)) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wsl_paths_are_recognised() {
+        let w = |d: &str, p: &str| Some(Wsl { distro: d.into(), path: p.into() });
+        assert_eq!(parse_wsl(r"\\wsl$\Ubuntu\home\me\repo"), w("Ubuntu", "/home/me/repo"));
+        assert_eq!(parse_wsl(r"\\wsl.localhost\Ubuntu-22.04\srv\a b"), w("Ubuntu-22.04", "/srv/a b"));
+        assert_eq!(parse_wsl(r"\\?\UNC\wsl$\Ubuntu\x"), w("Ubuntu", "/x"));
+        assert_eq!(parse_wsl("//WSL$/Ubuntu/"), w("Ubuntu", "/"));
+        assert_eq!(parse_wsl(r"\\server\share\x"), None);
+        assert_eq!(parse_wsl(r"C:\Users\me"), None);
+        assert_eq!(parse_wsl(r"\\wsl$\-bad\x"), None);
+        let s = Some(Wsl { distro: "Ubuntu".into(), path: "/r".into() });
+        assert_eq!(arg_for(&s, r"\\wsl$\Ubuntu\r\f.txt"), "/r/f.txt");
+        assert_eq!(arg_for(&s, r"\\wsl$\Other\r"), r"\\wsl$\Other\r");
+        assert_eq!(arg_for(&s, "src/a.rs"), "src/a.rs");
+    }
+
+    #[test]
+    fn wsl_args_are_made_safe_and_mapped_back() {
+        let s = Some(Wsl { distro: "Ubuntu".into(), path: "/r".into() });
+        // the Windows null file would be a folder of the work tree (hooks the repo controls) for Linux git
+        let hp = ["-c", "core.hooksPath=NUL", "commit", "--", "x=NUL"];
+        assert_eq!(args_for(&s, &hp).collect::<Vec<_>>(), ["-c", "core.hooksPath=/dev/null", "commit", "--", "x=NUL"]);
+        assert_eq!(args_for(&None, &hp).collect::<Vec<_>>(), hp);
+        assert_eq!(arg_for(&s, r"\\wsl$\UBUNTU\r\f.txt"), "/r/f.txt"); // distro names ignore case
+        let a = ["commit", "-m", r"\\wsl$\Ubuntu\r\f", r"\\wsl$\Ubuntu\r\g"];
+        assert_eq!(args_for(&s, &a).collect::<Vec<_>>(), ["commit", "-m", r"\\wsl$\Ubuntu\r\f", "/r/g"]); // the message stays text
+        // pathspecs after `--` are repo file names (ext4 allows backslashes), only `diff --no-index` takes disk paths
+        let c = ["checkout", "--", r"\\wsl$\Ubuntu\r\f"];
+        assert_eq!(args_for(&s, &c).collect::<Vec<_>>(), c);
+        let d = ["diff", "--no-index", "--", "/dev/null", r"\\wsl$\Ubuntu\r\f"];
+        assert_eq!(args_for(&s, &d).collect::<Vec<_>>(), ["diff", "--no-index", "--", "/dev/null", "/r/f"]);
+        if cfg!(windows) {
+            let d = Path::new(r"\\wsl.localhost\Ubuntu\home\me\repo\sub");
+            assert_eq!(from_git(d, "/home/me/repo"), r"\\wsl.localhost\Ubuntu\home\me\repo");
+            let d = Path::new(r"\\wsl$\Ubuntu\home\me\repo");
+            assert_eq!(from_git(d, "/home/me/repo"), r"\\wsl$\Ubuntu\home\me\repo");
+            assert_eq!(from_git(d, "//wsl.localhost/Ubuntu/x"), "//wsl.localhost/Ubuntu/x"); // Windows git's own spelling
+        }
+        assert_eq!(from_git(Path::new("C:/x"), "/y"), "/y");
+    }
 
     #[test]
     fn pinned_assets_are_well_formed() {
