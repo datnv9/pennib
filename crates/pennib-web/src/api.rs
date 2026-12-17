@@ -98,7 +98,7 @@ pub(crate) fn git_top(st: &State, idx: usize, root: &Root) -> Result<(PathBuf, S
     if o.code != 0 {
         return Err(gitx::err_of(&o));
     }
-    let top = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    let top = crate::gitbin::from_git(&root.path, String::from_utf8_lossy(&o.stdout).trim());
     let top = sec::canonical(Path::new(&top)).map_err(|_| ApiErr::new(400, "not a git repository"))?;
     let prefix = match root.path.strip_prefix(&top) {
         Ok(p) => {
@@ -1118,7 +1118,14 @@ pub fn diff(st: &State, req: &Request) -> R {
                     if o2.code > 1 {
                         return Err(gitx::err_of(&o2));
                     }
-                    let text = String::from_utf8_lossy(&o2.stdout).replace(&fs.replace('\\', "/"), path);
+                    // The header names the file as git saw it: Windows spelling, or (git inside WSL, or Linux) `b/<absolute path>`.
+                    let mut text = String::from_utf8_lossy(&o2.stdout).replace(&fs.replace('\\', "/"), path);
+                    let lin = crate::gitbin::arg_for(&crate::gitbin::parse_wsl(&root.path.to_string_lossy()), &fs);
+                    if lin.starts_with('/') {
+                        for side in ["a", "b"] {
+                            text = text.replace(&format!("{side}{lin}"), &format!("{side}/{path}"));
+                        }
+                    }
                     return diff_for_edit(st, root, path, text.into_bytes(), o2.truncated, full, fell2);
                 }
             }

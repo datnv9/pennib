@@ -111,7 +111,7 @@ fn spawn_git(cwd: &Path, trust: Option<&Path>, overrides: &[String], ceiling: Op
         let t = crate::gitbin::arg_for(&wsl, &t.to_string_lossy());
         cmd.arg("-c").arg(format!("safe.directory={}", t.replace('\\', "/")));
     }
-    cmd.args(args.iter().map(|a| crate::gitbin::arg_for(&wsl, a)));
+    cmd.args(crate::gitbin::args_for(&wsl, args.iter().copied()));
     if wsl.is_none() {
         cmd.current_dir(cwd); // inside WSL the folder is `--cd`
     }

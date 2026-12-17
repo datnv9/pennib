@@ -942,7 +942,7 @@ fn git_top_of(dir: &Path, trust: bool) -> Option<PathBuf> {
     if o.code != 0 {
         return None;
     }
-    sec::canonical(Path::new(String::from_utf8_lossy(&o.stdout).trim())).ok()
+    sec::canonical(Path::new(&crate::gitbin::from_git(dir, String::from_utf8_lossy(&o.stdout).trim()))).ok()
 }
 
 pub fn deep_link(base: &str, token: &str, root_id: &str, rel: &str, view: &str, line: Option<u32>) -> String {

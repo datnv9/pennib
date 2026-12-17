@@ -30,7 +30,7 @@ fn merge_file(repo: &std::path::Path, args: &[&str]) -> Result<Vec<u8>, String> 
     let (mut cmd, wsl) = pennib_web::gitbin::command(repo, &[]);
     cmd.arg("--no-pager").arg("--no-optional-locks").args(["-c", "core.fsmonitor=false"]);
     if wsl.is_none() { cmd.arg("-C").arg(repo); } // inside WSL the folder is `--cd`
-    cmd.args(args.iter().map(|a| pennib_web::gitbin::arg_for(&wsl, a)))
+    cmd.args(pennib_web::gitbin::args_for(&wsl, args.iter().copied()))
         .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
     #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
     let out = cmd.output().map_err(|e| format!("git: {e}"))?;

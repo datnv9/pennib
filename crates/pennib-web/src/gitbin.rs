@@ -133,31 +133,86 @@ pub fn parse_wsl(p: &str) -> Option<Wsl> {
     Some(Wsl { distro: distro.into(), path: format!("/{}", it.filter(|x| !x.is_empty()).collect::<Vec<_>>().join("/")) })
 }
 
-/// `a` as git inside WSL should see it: a path of the same distro becomes its Linux path, anything else is kept.
+/// `a` as git inside WSL should see it: a path of the same distro (names compare ignoring case, as WSL does) becomes
+/// its Linux path, anything else is kept. A `NUL` value (`core.hooksPath=NUL`, the Windows null file) becomes
+/// `/dev/null`: Linux git would read `NUL` as a folder inside the work tree, i.e. a hooks folder the repo controls.
 pub fn arg_for(wsl: &Option<Wsl>, a: &str) -> String {
-    match (wsl, parse_wsl(a)) {
-        (Some(w), Some(p)) if p.distro == w.distro => p.path,
+    let Some(w) = wsl else { return a.into() };
+    if let Some((k, "NUL")) = a.split_once('=') {
+        return format!("{k}=/dev/null");
+    }
+    match parse_wsl(a) {
+        Some(p) if p.distro.eq_ignore_ascii_case(&w.distro) => p.path,
         _ => a.into(),
     }
 }
 
-/// Distros known to have (or lack) their own git; the first check starts the distro.
-static WSL_GIT: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
+/// [`arg_for`] over a whole argument list; the value after `-m` (a commit message) is text, not a path.
+pub fn args_for<'a>(wsl: &'a Option<Wsl>, args: impl IntoIterator<Item = &'a str> + 'a) -> impl Iterator<Item = String> + 'a {
+    let mut text = false;
+    args.into_iter().map(move |a| {
+        let r = if text { a.into() } else { arg_for(wsl, a) };
+        text = a == "-m";
+        r
+    })
+}
+
+/// A path git printed (`rev-parse --show-toplevel`) for work in `dir`, as Windows spells it: inside WSL git answers
+/// `/home/me/repo`, which becomes `\\wsl.localhost\<distro>\home\me\repo` (the host spelled like `dir`'s).
+pub fn from_git(dir: &Path, out: &str) -> String {
+    let bs = '\\';
+    let d = dir.to_string_lossy().replace('/', &bs.to_string());
+    match (parse_wsl(&d), out.starts_with('/') && !out.starts_with("//")) {
+        (Some(w), true) if cfg!(windows) => {
+            let rest = d.strip_prefix(r"\\?\UNC\").or_else(|| d.strip_prefix(r"\\")).unwrap_or(&d);
+            let host = rest.split(bs).next().unwrap_or("wsl.localhost");
+            format!("{bs}{bs}{host}{bs}{}{}", w.distro, out.replace('/', &bs.to_string()))
+        }
+        _ => out.into(),
+    }
+}
+
+/// Distros probed for their own git: (distro, has git, when). A success is kept for the session; a failure or timeout
+/// only for a minute, so a distro that was still starting is tried again.
+static WSL_GIT: Mutex<Vec<(String, bool, std::time::Instant)>> = Mutex::new(Vec::new());
 
 fn wsl_exe() -> PathBuf {
     PathBuf::from(std::env::var_os("SystemRoot").unwrap_or(r"C:\Windows".into())).join(r"System32\wsl.exe")
 }
 
 fn wsl_has_git(distro: &str) -> bool {
-    let mut g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((_, ok)) = g.iter().find(|(d, _)| d == distro) {
-        return *ok;
+    {
+        let g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, ok, at)) = g.iter().find(|(d, ..)| d == distro) {
+            if *ok || at.elapsed() < std::time::Duration::from_secs(60) {
+                return *ok;
+            }
+        }
     }
+    // Probed without the lock and with a deadline (the first call starts the distro): a stuck WSL must not freeze every git call.
     let mut c = std::process::Command::new(wsl_exe());
     c.args(["-d", distro, "--exec", "git", "--version"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     crate::sys::no_window(&mut c);
-    let ok = c.status().is_ok_and(|s| s.success());
-    g.push((distro.into(), ok));
+    let ok = match c.spawn() {
+        Ok(mut ch) => {
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            loop {
+                match ch.try_wait() {
+                    Ok(Some(s)) => break s.success(),
+                    Ok(None) if std::time::Instant::now() < end => std::thread::sleep(std::time::Duration::from_millis(50)),
+                    _ => {
+                        let _ = ch.kill();
+                        let _ = ch.wait();
+                        break false;
+                    }
+                }
+            }
+        }
+        Err(_) => false,
+    };
+    let mut g = WSL_GIT.lock().unwrap_or_else(|e| e.into_inner());
+    g.retain(|(d, ..)| d != distro);
+    g.push((distro.into(), ok, std::time::Instant::now()));
     ok
 }
 
@@ -384,6 +439,26 @@ mod tests {
         assert_eq!(arg_for(&s, r"\\wsl$\Ubuntu\r\f.txt"), "/r/f.txt");
         assert_eq!(arg_for(&s, r"\\wsl$\Other\r"), r"\\wsl$\Other\r");
         assert_eq!(arg_for(&s, "src/a.rs"), "src/a.rs");
+    }
+
+    #[test]
+    fn wsl_args_are_made_safe_and_mapped_back() {
+        let s = Some(Wsl { distro: "Ubuntu".into(), path: "/r".into() });
+        // the Windows null file would be a folder of the work tree (hooks the repo controls) for Linux git
+        assert_eq!(arg_for(&s, "core.hooksPath=NUL"), "core.hooksPath=/dev/null");
+        assert_eq!(arg_for(&None, "core.hooksPath=NUL"), "core.hooksPath=NUL");
+        assert_eq!(arg_for(&s, r"\\wsl$\UBUNTU\r\f.txt"), "/r/f.txt"); // distro names ignore case
+        let a = ["commit", "-m", r"\\wsl$\Ubuntu\r\f", r"\\wsl$\Ubuntu\r\g"];
+        let v: Vec<String> = args_for(&s, a).collect();
+        assert_eq!(v, ["commit", "-m", r"\\wsl$\Ubuntu\r\f", "/r/g"]); // the message stays text
+        if cfg!(windows) {
+            let d = Path::new(r"\\wsl.localhost\Ubuntu\home\me\repo\sub");
+            assert_eq!(from_git(d, "/home/me/repo"), r"\\wsl.localhost\Ubuntu\home\me\repo");
+            let d = Path::new(r"\\wsl$\Ubuntu\home\me\repo");
+            assert_eq!(from_git(d, "/home/me/repo"), r"\\wsl$\Ubuntu\home\me\repo");
+            assert_eq!(from_git(d, "//wsl.localhost/Ubuntu/x"), "//wsl.localhost/Ubuntu/x"); // Windows git's own spelling
+        }
+        assert_eq!(from_git(Path::new("C:/x"), "/y"), "/y");
     }
 
     #[test]
