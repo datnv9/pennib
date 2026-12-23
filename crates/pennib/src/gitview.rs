@@ -88,6 +88,15 @@ pub struct GitView {
 }
 
 impl GitView {
+    pub fn reset_all(&mut self) {
+        let (rg, lg, fg, cg) = (self.ref_gen + 1, self.log_gen + 1, self.file_gen + 1, self.cmp_gen + 1);
+        *self = Default::default();
+        self.ref_gen = rg;
+        self.log_gen = lg;
+        self.file_gen = fg;
+        self.cmp_gen = cg;
+    }
+
     pub fn is_current(&self) -> bool {
         match &self.viewed { None => true, Some(v) => self.current.as_ref().is_some_and(|c| *v == format!("refs/heads/{c}")) }
     }
@@ -339,7 +348,7 @@ impl Pennib {
     pub fn open_commit_menu(&mut self, at: Point<Pixels>, i: usize, cx: &mut Context<Self>) {
         let Some(c) = self.gv.commits.get(i) else { return };
         let side = Side::commit(c);
-        self.menu = None; self.col_menu = None; self.lang_menu = None;
+        self.menu = None; self.col_menu = None; self.lang_menu = None; self.recent_ui = None;
         self.tmenu = Some(crate::treeops::TMenu { at, target: None, git: None, gc: Some(side) });
         cx.notify();
     }

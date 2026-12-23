@@ -13,6 +13,7 @@ mod structview;
 mod views;
 mod panes;
 mod quick;
+mod recent;
 mod fileicons;
 mod fsys;
 mod git;
@@ -63,7 +64,7 @@ const ICON_PNG: &[u8] = include_bytes!("../../../assets/icon/app-44.png");
 /// Actions reachable from the title-bar menus.
 #[derive(Clone, Copy, PartialEq)]
 enum Act {
-    Sep, Off, OpenFile, OpenFolder, CloseTab, Save, SaveAll, Quit, Find, Replace, FindInFiles, Goto, QuickOpen,
+    Sep, Off, OpenFile, OpenFolder, OpenRecent, CloseTab, Save, SaveAll, Quit, Find, Replace, FindInFiles, Goto, QuickOpen,
     CompareFiles, CompareActive, TermToggle, TermNew, TermSplit, BlameInline, BlameGutter, Col(u8), SplitRight, JoinPane, FocusNext, Theme(Option<bool>), GitChanges, GitRefresh, GitForget, CheckUpdate, UpdateAuto, Install, Remove, Purge, GetGit, About, Share, PathToggle, Assoc,
 }
 
@@ -300,6 +301,11 @@ struct Pennib {
     lang_b: Rc<Cell<Bounds<Pixels>>>,
     /// Quick switcher (tab list button / Ctrl+P).
     qs: Option<quick::Qs>,
+    recent_folders: Vec<PathBuf>,
+    recent_ui: Option<recent::RecentUi>,
+    recent_es_scroll: ScrollHandle,
+    recent_cleared: bool,
+    scripted: bool,
     tab_scroll: ScrollHandle,
     tab_seen: Cell<(u64, usize)>,
     /// Characters of an IME composition currently shown in place (see ime.rs).
@@ -354,9 +360,22 @@ impl Pennib {
             pref: saved.dark, saved: saved.clone(), upd: None, update_check: saved.update_check, update_skip: saved.update_skip.clone(), update_last: saved.update_last, vp_h: 0.0, theme_touched: false, menu: None, menu_b: (0..MENUS.len()).map(|_| Rc::new(Cell::new(Bounds::default()))).collect(), dialog: None,
             icon: Arc::new(Image::from_bytes(ImageFormat::Png, ICON_PNG.to_vec())), last_title: String::new(), purged: false,
             blame_inline: saved.blame_inline, blame_gutter: saved.blame_gutter, diff_full: saved.diff_full, bcard: None, bhover: None, bpos: Point::default(), bseq: 0, bclose_seq: 0, bcard_hover: false, bmsgs: Default::default(),
-            tmenu: None, tedit: None, compare_sel: None, tree_focus: false, lang_menu: None, lang_b: Rc::new(Cell::new(Bounds::default())), qs: None, tab_scroll: ScrollHandle::new(), tab_seen: Cell::new((0, 0)), ime_marked: 0,
+            tmenu: None, tedit: None, compare_sel: None, tree_focus: false, lang_menu: None, lang_b: Rc::new(Cell::new(Bounds::default())), qs: None, recent_folders: recent::load(), recent_ui: None, recent_es_scroll: ScrollHandle::new(), recent_cleared: false, scripted: false, tab_scroll: ScrollHandle::new(), tab_seen: Cell::new((0, 0)), ime_marked: 0,
         };
-        cx.on_app_quit(|this, _| { this.wv.shutdown(); this.term_kill_now(); this.save_settings(); let restart = updater::RESTART.load(std::sync::atomic::Ordering::SeqCst); async move { if restart { pennib_web::update::relaunch(); } } }).detach();
+        cx.on_app_quit(|this, _| {
+            this.wv.shutdown();
+            this.term_kill_now();
+            this.save_settings();
+            if !this.purged && !this.scripted && !this.recent_cleared {
+                if let Target::Folder(d) = &this.target {
+                    if d.is_dir() {
+                        let _ = recent::record(d);
+                    }
+                }
+            }
+            let restart = updater::RESTART.load(std::sync::atomic::Ordering::SeqCst);
+            async move { if restart { pennib_web::update::relaunch(); } }
+        }).detach();
         std::thread::spawn(|| { webview::sweep_stale(&std::env::temp_dir()); });
         s.init_git();
         // Test hooks: `--goto=N` and `--script=cmd;cmd;...` (see run_cmd). A scripted run trusts its folder.
@@ -373,7 +392,13 @@ impl Pennib {
         let scripted = !script.is_empty();
         #[cfg(not(feature = "testhooks"))]
         let scripted = false;
+        s.scripted = scripted;
         if !scripted { s.update_startup(cx); }
+        match &target {
+            Target::Folder(d) => s.recent_record(d, scripted, cx),
+            _ if !scripted => s.recent_sync_jumplist(None, cx),
+            _ => {}
+        }
         if let Target::File(f) = target { s.open_file(clean(f.canonicalize().unwrap_or(f)), cx); }
         for f in extras { s.open_file(clean(f.canonicalize().unwrap_or(f)), cx); }
         #[cfg(feature = "testhooks")]
@@ -1331,13 +1356,14 @@ impl Pennib {
             return;
         }
         if m.alt && !m.control && !m.shift {
-            if let Some(i) = ["f", "e", "v", "g", "t", "h"].iter().position(|k| *k == key) { self.menu = if self.menu == Some(i) { None } else { Some(i) }; cx.notify(); return; }
+            if let Some(i) = ["f", "e", "v", "g", "t", "h"].iter().position(|k| *k == key) { self.recent_ui = None; self.menu = if self.menu == Some(i) { None } else { Some(i) }; cx.notify(); return; }
         }
         if self.menu.is_some() && key == "escape" { self.menu = None; cx.notify(); return; }
         if self.col_menu.is_some() && key == "escape" { self.col_menu = None; cx.notify(); return; }
         if self.tmenu.is_some() { if key == "escape" { self.tmenu = None; cx.notify(); } return; }
         if self.lang_menu.is_some() { self.lang_key(ev, cx); return; }
         if self.qs.is_some() { self.qs_key(ev, cx); return; }
+        if self.recent_ui.is_some() { self.recent_key(ev, cx); return; }
         if self.gv.picker && self.gv.pick_focus && self.side_changes { self.gv_pick_key(ev, cx); return; }
         if self.tedit.is_some() { self.tedit_key(ev, cx); return; }
         if (key == "`" || key == "~") && rctrl && ev.keystroke.modifiers.shift { self.term_new(None, false, cx); return; }
@@ -1348,6 +1374,7 @@ impl Pennib {
         if ctrl {
             match key {
                 "p" if !shift && !m.alt => { self.qs_toggle(cx); return; }
+                "r" if !shift && !m.alt => { self.recent_toggle(cx); return; }
                 "f" if shift => { self.side_search = true; self.find.focus = FF::Q; self.find_active = true; if let Some(s) = self.selection_text() { if !s.contains('\n') && s.len() < 200 && !s.is_empty() { self.find.q.set(&s); } } cx.notify(); return; }
                 "f" => { self.open_find(false, cx); return; }
                 "h" => { self.open_find(true, cx); return; }
@@ -1703,9 +1730,32 @@ This can take a few seconds.")));
         self.tedit_cancel();
         self.tmenu = None;
         self.compare_sel = None;
+        self.find.cancel.store(true, Ordering::Relaxed);
+        self.find.cancel = Arc::new(AtomicBool::new(false));
+        self.find.live_gen += 1;
+        if !self.find_open { self.find.err = None; }
+        self.find.folder_busy = false;
+        self.find.folder_done = false;
+        self.find.hits.clear();
+        self.find.groups.clear();
+        self.find.frows.clear();
+        self.find.collapsed.clear();
+        self.find.srcs.clear();
+        self.find.hit_files = 0;
+        self.find.hit_capped = false;
+        self.find.skipped_files = 0;
+        self.find.hit_re = None;
+        self.find.rep_notice = None;
+        self.find.hits_ver = self.find.hits_ver.wrapping_add(1);
+        self.gv.reset_all();
+        self.git_err = None;
+        self.git_op_err = None;
+        self.sel_change = None;
+        self.sel_dir.borrow_mut().take();
         self.rows = fsys::read_dir(&dir, 0);
         self.root = Some(dir.clone());
-        self.target = Target::Folder(dir);
+        self.target = Target::Folder(dir.clone());
+        self.recent_record(&dir, self.scripted, cx);
         self.selected = None;
         self.side_search = false;
         self.side_changes = false;
@@ -1828,7 +1878,7 @@ This can take a few seconds.")));
     fn menu_items(&self, i: usize) -> Vec<(&'static str, &'static str, Act, bool)> {
         let t = self.pref;
         match i {
-            0 => vec![("Open File…", "", Act::OpenFile, false), ("Open Folder…", "", Act::OpenFolder, false), ("", "", Act::Sep, false),
+            0 => vec![("Open File…", "", Act::OpenFile, false), ("Open Folder…", "", Act::OpenFolder, false), ("Open Recent…", "Ctrl+R", Act::OpenRecent, false), ("", "", Act::Sep, false),
                 ("Save", "Ctrl+S", Act::Save, false), ("Save All", "", Act::SaveAll, false), ("Close Tab", "Ctrl+W", Act::CloseTab, false), ("", "", Act::Sep, false),
                 ("Compare Files…", "", Act::CompareFiles, false), ("Compare Active File With…", "", Act::CompareActive, false), ("", "", Act::Sep, false),
                 ("Share over web…", "", Act::Share, cli::share_running().is_some()), ("", "", Act::Sep, false),
@@ -1867,6 +1917,7 @@ This can take a few seconds.")));
             Act::BlameGutter => { self.blame_gutter ^= true; self.blame_dismiss(); self.blame_touch(0, false, cx); }
             Act::OpenFile => self.pick(false, cx),
             Act::OpenFolder => self.pick(true, cx),
+            Act::OpenRecent => self.recent_toggle(cx),
             Act::CloseTab => { let i = self.active; if !self.tabs.is_empty() { self.request_close(i, cx); } }
             Act::CompareFiles => self.compare_pick_two(cx),
             Act::CompareActive => self.compare_pick_with_active(cx),
@@ -1908,6 +1959,8 @@ This can take a few seconds.")));
 
     fn do_purge(&mut self) {
         self.purged = true;
+        self.recent_folders.clear();
+        self.recent_ui = None;
         let m = format!("{}\nOnly the program itself is left: close {} and delete {} to finish.", sys::purge().join("\n"), branding::APP_NAME, sys::exe().display());
         self.dialog = Some(Dialog::Msg("Data deleted".into(), m));
     }
@@ -2018,7 +2071,7 @@ This can take a few seconds.")));
             .child(canvas(move |b, _, _| cellb.set(b), |_, _, _, _| {}).absolute().size_full())
             .tooltip(crate::tip("Main menu: File, Edit, View, Git, Terminal, Help"))
             .children((0..3).map(|_| div().w(px(14.)).h(px(1.5)).rounded_full().bg(p.fg)))
-            .on_click(cx.listener(|t, _, _, cx| { t.menu = if t.menu.is_some() { None } else { Some(HAM) }; cx.notify(); }));
+            .on_click(cx.listener(|t, _, _, cx| { t.recent_ui = None; t.menu = if t.menu.is_some() { None } else { Some(HAM) }; cx.notify(); }));
         let (ticon, tname, tnext) = match self.pref {
             None => ("pennib/theme-auto.svg", "System", "Light"),
             Some(false) => ("icons/sun.svg", "Light", "Dark"),
@@ -2193,6 +2246,8 @@ const THEME_AUTO_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBo
 
 const GIT_BRANCH_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>"#;
 
+const NEW_WINDOW_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>"#;
+
 /// gpui-kit's embedded Lucide set plus the glyphs it lacks (collapse all = Lucide "fold-vertical", git-branch; ISC).
 struct PennibAssets;
 impl AssetSource for PennibAssets {
@@ -2200,6 +2255,7 @@ impl AssetSource for PennibAssets {
         if path == "pennib/theme-auto.svg" { return Ok(Some(std::borrow::Cow::Borrowed(THEME_AUTO_SVG))); }
         if path == "pennib/collapse-all.svg" { return Ok(Some(std::borrow::Cow::Borrowed(COLLAPSE_ALL_SVG))); }
         if path == "pennib/git-branch.svg" { return Ok(Some(std::borrow::Cow::Borrowed(GIT_BRANCH_SVG))); }
+        if path == "pennib/new-window.svg" { return Ok(Some(std::borrow::Cow::Borrowed(NEW_WINDOW_SVG))); }
         gpui_kit::assets::Assets.load(path)
     }
     fn list(&self, path: &str) -> Result<Vec<SharedString>> { gpui_kit::assets::Assets.list(path) }
@@ -2224,6 +2280,7 @@ fn menu_tip(label: &str) -> &'static str {
     match label {
         "Open File…" => "Open a file in a new tab",
         "Open Folder…" => "Choose a folder to browse in the sidebar and use as the workspace",
+        "Open Recent…" => "Open a recently visited folder (Ctrl+R)",
         "Save" => "Save the active file (Ctrl+S)",
         "Save All" => "Save every open file that has unsaved changes",
         "Close Tab" => "Close the active tab; asks first if it has unsaved changes (Ctrl+W)",
@@ -2348,7 +2405,8 @@ impl Render for Pennib {
                 .on_click(cx.listener(|this, _, w, cx| this.do_act(Act::OpenFile, w, cx)));
             v_flex().size_full().px_4().pt_6().gap_3()
                 .child(div().text_sm().text_color(p.fg_dim).child("You have not opened a folder yet."))
-                .child(v_flex().gap_2().child(primary).child(secondary)).into_any_element()
+                .child(v_flex().gap_2().child(primary).child(secondary))
+                .children(self.recent_empty_sidebar(p, cx)).into_any_element()
         } else {
             let dark = self.mode.is_dark();
             let guide = if dark { hsla(0., 0., 1., 0.11) } else { hsla(0., 0., 0., 0.11) };
@@ -2554,6 +2612,7 @@ impl Render for Pennib {
         let tpop = self.tmenu.clone().map(|m| self.tree_menu_popup(&m, p, cx));
         let lpop = self.lang_popup(p, cx);
         let qpop = self.qs_popup(p, cx);
+        let rpop = self.recent_popup(p, cx);
         let tabpop = self.tab_menu_popup(p, cx);
         let svpop = self.sv_menu_popup(p, cx);
         v_flex().size_full().relative().track_focus(&self.focus).on_key_down(cx.listener(|this, ev: &KeyDownEvent, w, cx| {
@@ -2570,14 +2629,14 @@ impl Render for Pennib {
                 this.ime_marked = 0;
                 this.sv_blur();
                 this.tedit_cancel();
-                if this.menu.take().is_some() | this.col_menu.take().is_some() | this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.pui.menu.take().is_some() | had_edit { cx.notify(); }
+                if this.menu.take().is_some() | this.col_menu.take().is_some() | this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.recent_ui.take().is_some() | this.pui.menu.take().is_some() | had_edit { cx.notify(); }
                 this.tree_focus = false;
                 if this.gv.pick_focus { this.gv.pick_focus = false; cx.notify(); }
                 if this.term_focus { this.term_focus = false; cx.notify(); }
                 this.wv.focus_parent();
                 w.focus(&this.focus, cx)
             }))
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| { if this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.pui.menu.take().is_some() { cx.notify(); } }))
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| { if this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.recent_ui.take().is_some() | this.pui.menu.take().is_some() { cx.notify(); } }))
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, w, cx| {
                 if this.sv_mouse(ev, cx) { return; }
                 if ev.pressed_button != Some(MouseButton::Left) { this.dragging = false; this.drag_sidebar = false; this.term_drag = false; this.pui.drag = None; return; }
@@ -2613,6 +2672,7 @@ impl Render for Pennib {
             .children(tpop)
             .children(lpop)
             .children(qpop)
+            .children(rpop)
             .children(tabpop)
             .children(svpop)
             .children(modals)
@@ -2796,6 +2856,7 @@ fn main() {
     let paths: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).filter(|p| !p.to_string_lossy().starts_with("--")).collect();
     let first_dir = paths.iter().position(|p| p.is_dir());
     let mut extras: Vec<PathBuf> = vec![];
+    let scripted = cfg!(feature = "testhooks") && a.iter().any(|x| x.starts_with("--script=") || x.starts_with("--goto="));
     let target = match first_dir {
         Some(i) => {
             let p = paths[i].clone();
@@ -2804,6 +2865,10 @@ fn main() {
         }
         None => match paths.first() {
             Some(p) => { extras = paths[1..].to_vec(); Target::File(p.clone()) }
+            None if !scripted => match recent::load().into_iter().next().filter(|p| p.is_dir()) {
+                Some(d) => Target::Folder(clean(d.canonicalize().unwrap_or(d))),
+                None => Target::None,
+            },
             None => Target::None,
         },
     };
@@ -2844,7 +2909,7 @@ fn main() {
             theme::apply(mode, Some(window), cx);
             let view = cx.new(|cx| Pennib::new(target.clone(), extras.clone(), mode, cx));
             view.update(cx, |_, cx| {
-                cx.observe_window_activation(window, |this, w, cx| { if w.is_window_active() { this.check_external(cx); this.refresh_git(cx); } }).detach();
+                cx.observe_window_activation(window, |this, w, cx| { if w.is_window_active() { this.check_external(cx); this.refresh_git(cx); if this.recent_refresh() { cx.notify(); } } }).detach();
             });
             view.update(cx, |t, _| t.pref = forced);
             let v3 = view.clone();

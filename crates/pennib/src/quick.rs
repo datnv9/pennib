@@ -60,7 +60,7 @@ fn dir_of(rel: &str) -> String { rel.rsplit_once('/').map(|x| x.0.to_string()).u
 impl Pennib {
     pub(crate) fn qs_toggle(&mut self, cx: &mut Context<Self>) {
         if self.qs.is_some() { self.qs = None; cx.notify(); return; }
-        self.tmenu = None; self.menu = None; self.col_menu = None; self.lang_menu = None; self.pui.menu = None; self.tedit_cancel();
+        self.tmenu = None; self.menu = None; self.col_menu = None; self.lang_menu = None; self.recent_ui = None; self.pui.menu = None; self.tedit_cancel();
         self.qs = Some(Qs { inp: LineInput::default(), sel: 0, files: None, scroll: ScrollHandle::new() });
         if let Some(root) = self.root.clone() {
             cx.spawn(async move |this, cx| {
@@ -124,7 +124,8 @@ impl Pennib {
         let n = items.len();
         match k.key.as_str() {
             "escape" => self.qs = None,
-            "p" if crate::cmd(&k.modifiers) => self.qs = None,
+            "p" if crate::cmd(&k.modifiers) && !k.modifiers.shift && !k.modifiers.alt => self.qs = None,
+            "r" if crate::cmd(&k.modifiers) && !k.modifiers.shift && !k.modifiers.alt => { self.recent_toggle(cx); return; }
             "enter" => {
                 let it = self.qs.as_ref().and_then(|q| items.get(q.sel.min(n.saturating_sub(1))).cloned());
                 if let Some(it) = it { self.qs_pick(it, cx); }

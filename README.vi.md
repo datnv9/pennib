@@ -54,6 +54,7 @@ Xem và sửa
 - Xem file lớn bằng mmap với chỉ mục dòng song song; sửa bằng rope buffer có undo/redo và lưu nguyên tử. Phát hiện file đã đổi trên đĩa.
 - Tìm / thay trong file (hoa thường, nguyên từ, regex, giữ kiểu chữ), tìm trong thư mục có include/exclude và theo .gitignore, đi tới dòng.
 - Tab nằm trên thanh tiêu đề. Thanh tab cuộn ngang khi đầy, không che nút cửa sổ. Ctrl+P (hoặc nút mũi tên cuối thanh tab) mở danh sách tìm kiếm tab đang mở và file trong thư mục dự án.
+- Thư mục gần đây: mở Pennib không có tham số sẽ tự động mở lại thư mục đóng gần nhất. File > Open Recent… (Ctrl+R) và sidebar trống liệt kê các thư mục đã mở gần đây (lưu tại `recent-folders.txt` trong thư mục dữ liệu). Trên Windows, danh sách cũng hiện trong Jump List trên Taskbar dưới mục "Recent Folders".
 - Nhiều pane: tối đa 3 pane ngang (chia, chuyển focus, gộp).
 - Giao diện sáng, tối hoặc theo hệ thống (bảng màu VS Code Dark Modern / Light Modern). Màu cú pháp Dark Modern đang được chỉnh trong đợt hiện tại.
 - Thanh trạng thái cho phép đổi thủ công ngôn ngữ của file.
@@ -112,6 +113,7 @@ Web view (cho agent và điện thoại)
 | Alt+F, E, V, G, T, H | Mở menu File, Edit, View, Git, Terminal, Help |
 | + / - / 0 / 1 (tab ảnh) | Phóng to / thu nhỏ / vừa khung / 100% |
 | Ctrl+P | Nhảy tới tab / file (tìm trong tab đang mở và file dự án) |
+| Ctrl+R | Mở thư mục gần đây |
 
 ## Bắt đầu nhanh
 

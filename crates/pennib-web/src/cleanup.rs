@@ -116,7 +116,7 @@ pub fn icon_file() -> Option<PathBuf> {
 /// A file name Pennib writes in a data folder.
 pub fn is_pennib_file(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    matches!(n.as_str(), "settings.ini" | "audit.log" | "assoc-previous.txt" | "trusted-repos.txt")
+    matches!(n.as_str(), "settings.ini" | "audit.log" | "assoc-previous.txt" | "trusted-repos.txt" | "recent-folders.txt")
         || n == crate::gitbin::WINGET_MARKER
         || (n.starts_with("server-") && n.ends_with(".json"))
         || (n.starts_with("arm-code-") && n.ends_with(".txt"))
