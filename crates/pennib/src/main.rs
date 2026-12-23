@@ -285,12 +285,14 @@ struct Pennib {
     /// Diff tabs show the whole file (else only the changes, gaps expandable).
     diff_full: bool,
     bcard: Option<blame::Card>,
-    bhover: Option<(usize, u64)>,
+    bhover: Option<(blame::HoverTarget, u64)>,
     bpos: Point<Pixels>,
     bseq: u64,
     bclose_seq: u64,
     bcard_hover: bool,
-    bmsgs: std::collections::HashMap<String, String>,
+    bdetails: std::collections::HashMap<String, blame::CommitDetails>,
+    bdetail_loading: std::collections::HashSet<String>,
+    bdetail_gen: u64,
     /// Tree right-click menu, inline name input, compare candidate, tree keyboard focus.
     tmenu: Option<TMenu>,
     tedit: Option<TEdit>,
@@ -359,7 +361,7 @@ impl Pennib {
             terms: Vec::new(), term_act: 0, term_open: false, term_focus: false, term_h: 260.0, term_drag: false, term_sel: false, term_seq: 0, tcw: 7.8, vp_w: 0.0,
             pref: saved.dark, saved: saved.clone(), upd: None, update_check: saved.update_check, update_skip: saved.update_skip.clone(), update_last: saved.update_last, vp_h: 0.0, theme_touched: false, menu: None, menu_b: (0..MENUS.len()).map(|_| Rc::new(Cell::new(Bounds::default()))).collect(), dialog: None,
             icon: Arc::new(Image::from_bytes(ImageFormat::Png, ICON_PNG.to_vec())), last_title: String::new(), purged: false,
-            blame_inline: saved.blame_inline, blame_gutter: saved.blame_gutter, diff_full: saved.diff_full, bcard: None, bhover: None, bpos: Point::default(), bseq: 0, bclose_seq: 0, bcard_hover: false, bmsgs: Default::default(),
+            blame_inline: saved.blame_inline, blame_gutter: saved.blame_gutter, diff_full: saved.diff_full, bcard: None, bhover: None, bpos: Point::default(), bseq: 0, bclose_seq: 0, bcard_hover: false, bdetails: Default::default(), bdetail_loading: Default::default(), bdetail_gen: 0,
             tmenu: None, tedit: None, compare_sel: None, tree_focus: false, lang_menu: None, lang_b: Rc::new(Cell::new(Bounds::default())), qs: None, recent_folders: recent::load(), recent_ui: None, recent_es_scroll: ScrollHandle::new(), recent_cleared: false, scripted: false, tab_scroll: ScrollHandle::new(), tab_seen: Cell::new((0, 0)), ime_marked: 0,
         };
         cx.on_app_quit(|this, _| {
@@ -1748,6 +1750,10 @@ This can take a few seconds.")));
         self.find.rep_notice = None;
         self.find.hits_ver = self.find.hits_ver.wrapping_add(1);
         self.gv.reset_all();
+        self.blame_dismiss();
+        self.bdetails.clear();
+        self.bdetail_loading.clear();
+        self.bdetail_gen = self.bdetail_gen.wrapping_add(1);
         self.git_err = None;
         self.git_op_err = None;
         self.sel_change = None;
@@ -2248,6 +2254,16 @@ const GIT_BRANCH_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBo
 
 const NEW_WINDOW_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>"#;
 
+const GIT_COMMIT_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/></svg>"#;
+
+const COPY_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>"#;
+
+const CHECK_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>"#;
+
+const CLOCK_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>"#;
+
+const TAG_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>"#;
+
 /// gpui-kit's embedded Lucide set plus the glyphs it lacks (collapse all = Lucide "fold-vertical", git-branch; ISC).
 struct PennibAssets;
 impl AssetSource for PennibAssets {
@@ -2256,6 +2272,11 @@ impl AssetSource for PennibAssets {
         if path == "pennib/collapse-all.svg" { return Ok(Some(std::borrow::Cow::Borrowed(COLLAPSE_ALL_SVG))); }
         if path == "pennib/git-branch.svg" { return Ok(Some(std::borrow::Cow::Borrowed(GIT_BRANCH_SVG))); }
         if path == "pennib/new-window.svg" { return Ok(Some(std::borrow::Cow::Borrowed(NEW_WINDOW_SVG))); }
+        if path == "pennib/git-commit.svg" { return Ok(Some(std::borrow::Cow::Borrowed(GIT_COMMIT_SVG))); }
+        if path == "pennib/copy.svg" { return Ok(Some(std::borrow::Cow::Borrowed(COPY_SVG))); }
+        if path == "pennib/check.svg" { return Ok(Some(std::borrow::Cow::Borrowed(CHECK_SVG))); }
+        if path == "pennib/clock.svg" { return Ok(Some(std::borrow::Cow::Borrowed(CLOCK_SVG))); }
+        if path == "pennib/tag.svg" { return Ok(Some(std::borrow::Cow::Borrowed(TAG_SVG))); }
         gpui_kit::assets::Assets.load(path)
     }
     fn list(&self, path: &str) -> Result<Vec<SharedString>> { gpui_kit::assets::Assets.list(path) }
@@ -2607,6 +2628,7 @@ impl Render for Pennib {
                 .child(item("sb-theme".into(), "Current colour theme; change it with the sun/moon button or View > Theme".into(), if self.mode.is_dark() { "Dark Modern".into() } else { "Light Modern".into() })));
 
         let dlg = self.dialog_view(p, w.viewport_size().height.into(), cx);
+        let hcard = self.history_commit_card(p, cx);
         let colpop = self.col_menu.map(|at| self.col_popup(at, p, cx));
         let popup = self.menu.map(|i| self.menu_popup(i, p, cx));
         let tpop = self.tmenu.clone().map(|m| self.tree_menu_popup(&m, p, cx));
@@ -2626,17 +2648,23 @@ impl Render for Pennib {
             })
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, w, cx| {
                 let had_edit = this.tedit.is_some();
+                let had_bcard = this.bcard.is_some();
+                if had_bcard { this.blame_dismiss(); }
                 this.ime_marked = 0;
                 this.sv_blur();
                 this.tedit_cancel();
-                if this.menu.take().is_some() | this.col_menu.take().is_some() | this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.recent_ui.take().is_some() | this.pui.menu.take().is_some() | had_edit { cx.notify(); }
+                if this.menu.take().is_some() | this.col_menu.take().is_some() | this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.recent_ui.take().is_some() | this.pui.menu.take().is_some() | had_edit | had_bcard { cx.notify(); }
                 this.tree_focus = false;
                 if this.gv.pick_focus { this.gv.pick_focus = false; cx.notify(); }
                 if this.term_focus { this.term_focus = false; cx.notify(); }
                 this.wv.focus_parent();
                 w.focus(&this.focus, cx)
             }))
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| { if this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.recent_ui.take().is_some() | this.pui.menu.take().is_some() { cx.notify(); } }))
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| {
+                let had_bcard = this.bcard.is_some();
+                if had_bcard { this.blame_dismiss(); }
+                if this.tmenu.take().is_some() | this.lang_menu.take().is_some() | this.qs.take().is_some() | this.recent_ui.take().is_some() | this.pui.menu.take().is_some() | had_bcard { cx.notify(); }
+            }))
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, w, cx| {
                 if this.sv_mouse(ev, cx) { return; }
                 if ev.pressed_button != Some(MouseButton::Left) { this.dragging = false; this.drag_sidebar = false; this.term_drag = false; this.pui.drag = None; return; }
@@ -2667,6 +2695,7 @@ impl Render for Pennib {
             .child(v_flex().flex_1().min_h_0()
                 .child(h_flex().relative().flex_1().min_h_0().child(sidebar).child(right).child(handle))
                 .child(status))
+            .children(hcard)
             .children(popup)
             .children(colpop)
             .children(tpop)

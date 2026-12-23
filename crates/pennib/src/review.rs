@@ -132,6 +132,11 @@ impl Pennib {
         let Some(repo) = self.git_root.clone() else { return };
         self.check_external(cx);
         if self.git_trust != Some(true) { cx.notify(); return; }
+        if self.bcard.is_none() {
+            self.bdetails.clear();
+            self.bdetail_loading.clear();
+            self.bdetail_gen = self.bdetail_gen.wrapping_add(1);
+        }
         let jobs: Vec<(PathBuf, String, Kind)> = self.tabs.iter().filter_map(|t| t.diff.as_ref()).filter(|d| d.kind != Kind::Conflict && d.commit.is_none()).map(|d| (d.repo.clone(), d.path.clone(), d.kind)).collect();
         for (r, p, k) in jobs { Self::spawn_load(r, p, k, None, cx); }
         // compares against the working tree (`<hash>..`) follow the files on disk too

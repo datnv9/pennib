@@ -348,6 +348,7 @@ impl Pennib {
     pub fn open_commit_menu(&mut self, at: Point<Pixels>, i: usize, cx: &mut Context<Self>) {
         let Some(c) = self.gv.commits.get(i) else { return };
         let side = Side::commit(c);
+        self.blame_dismiss();
         self.menu = None; self.col_menu = None; self.lang_menu = None; self.recent_ui = None;
         self.tmenu = Some(crate::treeops::TMenu { at, target: None, git: None, gc: Some(side) });
         cx.notify();
@@ -379,6 +380,7 @@ impl Pennib {
 
     /// Open / close the branch list (the branch bar turns into its filter field while open).
     pub fn gv_toggle_picker(&mut self, cx: &mut Context<Self>) {
+        self.blame_dismiss();
         let gv = &mut self.gv;
         gv.picker ^= true;
         gv.pick_filter = Default::default();
@@ -408,6 +410,7 @@ impl Pennib {
     /// Choose which branch is viewed (None = current). Never checks anything out.
     pub fn gv_pick(&mut self, r: Option<String>, cx: &mut Context<Self>) {
         if r.as_deref().is_some_and(|s| !git::ref_ok(s)) { return; }
+        self.blame_dismiss();
         // the checked-out branch is shown as "current" (None), so the bar has no way-back button for it
         let r = r.filter(|f| self.gv.current.as_ref().is_none_or(|c| *f != format!("refs/heads/{c}")));
         self.gv.viewed = r;
@@ -424,6 +427,7 @@ impl Pennib {
     pub fn gv_toggle_commit(&mut self, i: usize, cx: &mut Context<Self>) {
         let Some(repo) = self.git_root.clone() else { return };
         let Some(hash) = self.gv.commits.get(i).map(|c| c.hash.clone()) else { return };
+        self.blame_dismiss();
         self.gv.file_gen += 1;
         self.gv.files.clear(); self.gv.files_err = None;
         if self.gv.open == Some(i) { self.gv.open = None; self.gv.files_busy = false; self.gv.rebuild(); cx.notify(); return; }
@@ -622,7 +626,12 @@ impl Pennib {
                 let age = crate::blame::rel_time(crate::blame::now(), c.time);
                 let sub = if c.subject.is_empty() { "(no message)".to_string() } else { c.subject.clone() };
                 row("gv-c").cursor_pointer().when(on, |d| d.bg(p.selection)).when(!on, |d| d.hover(|d| d.bg(p.hover)))
-                    .tooltip(crate::tip(format!("{} - {} - {}\n{}\nClick to show the files of this commit; right-click to compare it with another commit, the current branch or the working tree", c.hash, c.author, age, sub)))
+                    .on_mouse_move(cx.listener(move |this, ev: &MouseMoveEvent, _, cx| {
+                        this.gv_commit_hover(i, ev.position, cx);
+                    }))
+                    .on_hover(cx.listener(move |this, on: &bool, _, cx| {
+                        if !*on { this.blame_leave(crate::blame::HoverTarget::History(i), cx); }
+                    }))
                     .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| { this.open_commit_menu(ev.position, i, cx); cx.stop_propagation(); }))
                     .child(crate::chev(on, p.fg_dim))
                     .child(v_flex().flex_1().min_w_0().child(div().truncate().child(sub))
