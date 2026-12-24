@@ -339,7 +339,7 @@ impl Pennib {
     }
 
     pub(crate) fn tab_menu_open(&mut self, i: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
-        self.menu = None; self.col_menu = None; self.tmenu = None; self.lang_menu = None;
+        self.menu = None; self.col_menu = None; self.tmenu = None; self.lang_menu = None; self.recent_ui = None;
         self.pui.menu = self.tab_id(i).map(|id| (id, at));
         cx.notify();
     }

@@ -559,7 +559,7 @@ impl Pennib {
     }
 
     fn sv_menu_open(&mut self, id: u64, at: Point<Pixels>, node: u32, cx: &mut Context<Self>) {
-        self.menu = None; self.col_menu = None; self.tmenu = None; self.lang_menu = None; self.pui.menu = None;
+        self.menu = None; self.col_menu = None; self.tmenu = None; self.lang_menu = None; self.recent_ui = None; self.pui.menu = None;
         if let Some(sv) = self.sv_mut(id) { sv.menu = Some((at, node)); if let Body::Tree(tr) = &mut sv.body { tr.sel = Some(node); } sv.focus = Focus::None; }
         cx.notify();
     }

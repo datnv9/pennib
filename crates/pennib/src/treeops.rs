@@ -57,7 +57,7 @@ impl Pennib {
     pub(crate) fn open_tree_menu(&mut self, at: Point<Pixels>, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
         if self.root.is_none() { return; }
         self.tedit_cancel();
-        self.menu = None; self.col_menu = None; self.lang_menu = None;
+        self.menu = None; self.col_menu = None; self.lang_menu = None; self.recent_ui = None;
         if let Some((p, _)) = &target { self.selected = Some(p.clone()); }
         self.tree_focus = true; self.find_active = false;
         self.tmenu = Some(TMenu { at, target, git: None, gc: None });
@@ -68,7 +68,7 @@ impl Pennib {
     pub(crate) fn open_change_menu(&mut self, at: Point<Pixels>, path: String, kind: Kind, code: char, cx: &mut Context<Self>) {
         let Some(repo) = self.git_root.clone() else { return };
         self.tedit_cancel();
-        self.menu = None; self.col_menu = None; self.lang_menu = None;
+        self.menu = None; self.col_menu = None; self.lang_menu = None; self.recent_ui = None;
         self.sel_change = Some((path.clone(), kind));
         self.tmenu = Some(TMenu { at, target: Some((repo.join(&path), false)), git: Some(GitTarget { path, kind, code }), gc: None });
         cx.notify();
@@ -399,7 +399,7 @@ impl Pennib {
 
     // ---------------- status-bar language picker ----------------
     pub(crate) fn lang_toggle(&mut self, cx: &mut Context<Self>) {
-        self.tmenu = None; self.menu = None; self.col_menu = None; self.tedit_cancel();
+        self.tmenu = None; self.menu = None; self.col_menu = None; self.recent_ui = None; self.tedit_cancel();
         self.lang_menu = if self.lang_menu.is_some() { None } else { Some(LineInput::default()) };
         cx.notify();
     }

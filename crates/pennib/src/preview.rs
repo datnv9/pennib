@@ -433,7 +433,7 @@ impl Pennib {
 impl Pennib {
     /// A native webview paints above every GPUI element, so these hide it.
     fn overlay_open(&self) -> bool {
-        self.menu.is_some() || self.col_menu.is_some() || self.tmenu.is_some() || self.lang_menu.is_some() || self.qs.is_some() || self.pui.menu.is_some() || self.dialog.is_some()
+        self.menu.is_some() || self.col_menu.is_some() || self.tmenu.is_some() || self.lang_menu.is_some() || self.qs.is_some() || self.recent_ui.is_some() || self.pui.menu.is_some() || self.dialog.is_some()
             || self.confirm.is_some() || self.conflict.is_some() || self.quit_confirm || self.find_open || self.bcard.is_some()
             || (self.git_root.is_some() && self.git_trust.is_none())
             || self.tabs.get(self.active).is_some_and(|t| t.diff.as_ref().is_some_and(|d| d.confirm.is_some()))

@@ -54,6 +54,7 @@ Viewing and editing
 - Memory-mapped read-only view for large files with a parallel, sparse line index; editing uses a rope buffer with undo/redo and atomic save. Conflict detection when the file changed on disk.
 - Find / replace in file (case, word, regex, preserve case), find in files with include/exclude globs and .gitignore awareness, go to line.
 - Tabs, with the tab strip in the title bar. The strip scrolls horizontally when full and never covers the window buttons. Ctrl+P (or the chevron at the end of the strip) opens a searchable list of open tabs, plus project files when a folder is open.
+- Recent folders: launching Pennib without arguments reopens the most recently closed folder. File > Open Recent… (Ctrl+R) and the empty sidebar list recently opened folders (saved in `recent-folders.txt` in the data folder). On Windows, they also appear in the taskbar jump list under "Recent Folders".
 - Multi-pane: up to 3 horizontal editor panes (split, focus, join).
 - Light, dark or system theme (VS Code Dark Modern / Light Modern palettes). The Dark Modern syntax colours are being aligned in the current round.
 - Status bar language override: pick the language mode for a file by hand.
@@ -112,6 +113,7 @@ Web view (for agents and phones)
 | Alt+F, E, V, G, T, H | Open the File, Edit, View, Git, Terminal, Help menu |
 | + / - / 0 / 1 (image tab) | Zoom in / out / fit / 100% |
 | Ctrl+P | Go to tab / file (search open tabs and project files) |
+| Ctrl+R | Open recent folder |
 
 ## Quick start
 

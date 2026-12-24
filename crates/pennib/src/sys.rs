@@ -584,6 +584,7 @@ pub fn purge_opt(force: bool) -> Vec<String> {
     match uninstall_menu_opt(force) { Ok(m) => out.push(m), Err(e) => out.push(e) }
     match path_remove_exe() { Ok(m) => out.push(m), Err(e) => out.push(e) }
     match crate::assoc::uninstall(force) { Ok(m) => out.push(m), Err(e) => out.push(e) }
+    let _ = crate::recent::clear_jump_list();
     out.extend(pennib_web::cleanup::remove_all().0);
     out
 }

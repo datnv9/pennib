@@ -61,7 +61,9 @@ pub fn atomic_write(path: &Path, write: impl FnOnce(&mut BufWriter<File>) -> std
     let real = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let dir = real.parent().ok_or("no parent folder")?;
     let name = real.file_name().ok_or("no file name")?.to_string_lossy();
-    let tmp = dir.join(format!(".{name}.pennib-tmp"));
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = dir.join(format!(".{name}.pennib-{}-{seq}.tmp", std::process::id()));
     let run = || -> std::io::Result<()> {
         let f = File::create(&tmp)?;
         let mut w = BufWriter::with_capacity(1 << 20, f);
